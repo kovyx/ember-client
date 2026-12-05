@@ -4,6 +4,7 @@ set -e
 cd "$(dirname "$0")"
 [ -f src/font_atlas.h ] || python3 tools/gen_font.py
 sh stubs/gen.sh
+mkdir -p build
 gcc -O2 -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers \
     -fPIC -shared -nostdlib -fno-stack-protector -fno-builtin -fno-math-errno -fvisibility=hidden \
     -fno-asynchronous-unwind-tables -fno-exceptions -Wl,-z,defs -Wl,--no-undefined -Wl,--hash-style=both \
