@@ -126,11 +126,10 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-bet
   <h2>Install in a minute</h2>
   <p class="sub">You need the <a href="https://mcpelauncher.readthedocs.io/">Minecraft Bedrock Launcher</a> with your own copy of Minecraft already installed and started once. Flatpak, AppImage and native installs all work.</p>
   <div class="steps">
-    <div class="step"><h3>Download and extract</h3><p>Download the zip above, close Minecraft, then extract it and open a terminal in the extracted folder.</p>
-      <div class="code"><pre>unzip ember-client-2.0-linux-x86_64.zip
-cd ember-client-2.0</pre><button type="button" data-copy>Copy</button></div></div>
-    <div class="step"><h3>Run the installer</h3><p>It finds your launcher's mods folder and copies the mod there.</p>
-      <div class="code"><pre>sh install.sh</pre><button type="button" data-copy>Copy</button></div></div>
+    <div class="step"><h3>Close Minecraft</h3><p>Quit the game first, so the launcher loads Ember on the next start.</p></div>
+    <div class="step"><h3>Paste this in a terminal</h3><p>One command: it downloads the latest version, finds your launcher's mods folder and installs Ember there. Works from any folder.</p>
+      <div class="code"><pre>cd "$(mktemp -d)" && curl -fsSL https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.tar.gz | tar xz && sh ember-client-2.0/install.sh</pre><button type="button" data-copy>Copy</button></div>
+      <p class="sub" style="margin-top:10px">Prefer the zip? Download it above, then run: <code>cd ~/Downloads &amp;&amp; unzip -o ember-client-2.0-linux-x86_64.zip &amp;&amp; sh ember-client-2.0/install.sh</code></p></div>
     <div class="step"><h3>Play</h3><p>Start Minecraft from the launcher and press <b>Right Shift</b> to open Ember. To update later, run the new version's installer. Your settings are kept.</p></div>
   </div>
   <div class="two" style="margin-top:28px">
@@ -140,7 +139,7 @@ cd ember-client-2.0</pre><button type="button" data-copy>Copy</button></div></di
 # AppImage or native
 ~/.local/share/mcpelauncher/mods/</pre><button type="button" data-copy>Copy</button></div></div>
     <div><h3>Uninstall</h3><p class="sub" style="margin-bottom:8px">Close Minecraft and run this. It removes the mod and puts back every game and launcher setting Ember changed. Add <code>--all</code> to delete your Ember settings too.</p>
-      <div class="code"><pre>sh uninstall.sh</pre><button type="button" data-copy>Copy</button></div></div>
+      <div class="code"><pre>cd "$(mktemp -d)" && curl -fsSL https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.tar.gz | tar xz && sh ember-client-2.0/uninstall.sh</pre><button type="button" data-copy>Copy</button></div></div>
   </div>
 </div></section>
 

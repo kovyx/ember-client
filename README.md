@@ -38,13 +38,16 @@ No cheats: Ember only draws on top of the game and reads public system info.
 **You need:** Linux on x86_64, and the [Minecraft Bedrock Launcher](https://mcpelauncher.readthedocs.io/)
 (Flatpak, AppImage or native) with your own copy of Minecraft installed and started once.
 
-1. Download **[ember-client-2.0-linux-x86_64.zip](https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.zip)**
-   (or the [.tar.gz](https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.tar.gz)) and close Minecraft.
-2. Extract it and run the installer:
+1. Close Minecraft.
+2. Paste this into a terminal. It downloads the latest version and runs the installer, from any folder:
    ```sh
-   unzip ember-client-2.0-linux-x86_64.zip
-   cd ember-client-2.0
-   sh install.sh
+   cd "$(mktemp -d)" && curl -fsSL https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.tar.gz | tar xz && sh ember-client-2.0/install.sh
+   ```
+   Or with the zip: download **[ember-client-2.0-linux-x86_64.zip](https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.zip)**, then
+   ```sh
+   cd ~/Downloads
+   unzip -o ember-client-2.0-linux-x86_64.zip
+   sh ember-client-2.0/install.sh
    ```
 3. Start Minecraft from the launcher and press **Right Shift**.
 
@@ -53,7 +56,7 @@ No cheats: Ember only draws on top of the game and reads public system info.
 
 **Update:** run the new version's `install.sh` and restart Minecraft. Your settings are kept.
 
-**Uninstall:** close Minecraft and run `sh uninstall.sh`. It removes the mod and restores every game and launcher setting
+**Uninstall:** close Minecraft and run `sh uninstall.sh` from the extracted folder, or `cd "$(mktemp -d)" && curl -fsSL https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.tar.gz | tar xz && sh ember-client-2.0/uninstall.sh`. It removes the mod and restores every game and launcher setting
 Ember changed. Add `--all` to also delete your Ember settings.
 
 ## Using Ember
