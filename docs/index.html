@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Client</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE  occasion: a mod's home page, confident and gamer-friendly but tidy
+   IDEA   the client's own menu: the page wears Ember's dark panel, orange accent and Inter, like the mod itself
+   PICTURE the real in-game menu screenshot, large, as the hero; three more real screens in a scroller
+   COLOUR  Ember's defaults: deep panel #111318, card #1a1d24, orange #ff6a2b, white ink (one fixed dark world)
+   TYPE    Inter 800 titles, Inter 400/500 text, the client's own typeface
+   LAYOUT  laptop: title + download left, screenshot right in a framed window; phone: title, screenshot, download */
+:root{color-scheme:dark;--bg:#0e1014;--panel:#14171d;--card:#1a1d24;--line:#272b34;--ink:#f2f3f5;--sub:#a6acb8;--acc:#ff6a2b;--acc2:#ff9a5c}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc2)}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px max(5vw,16px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;color:var(--ink);text-decoration:none;margin-right:auto}
+.links{display:flex;gap:18px;flex-wrap:wrap}
+.links a{color:var(--sub);text-decoration:none;font-size:15px}
+.links a:hover{color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+h1{font-size:clamp(40px,6vw,68px);line-height:1.02;letter-spacing:-.03em;margin:0 0 16px;font-weight:800}
+h1 span{display:block;font-size:.42em;letter-spacing:-.01em;color:var(--sub);font-weight:600;margin-top:10px}
+.lead{font-size:18px;color:var(--sub);max-width:34em;margin:0 0 26px}
+.dl{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:12px;border:0;font:600 16px Inter,sans-serif;cursor:pointer;text-decoration:none}
+.btn.primary{background:var(--acc);color:#fff;box-shadow:0 6px 20px -6px rgba(255,106,43,.7)}
+.btn.primary:hover{background:#ff7d45}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn:focus-visible,button:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.meta{font-size:14px;color:var(--sub);margin-top:14px}
+#dlmsg{font-size:14px;margin-top:10px;min-height:1.4em;color:var(--acc2)}
+.window{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 30px 60px -30px #000,0 0 0 1px rgba(255,106,43,.08)}
+.window .bar{display:flex;gap:7px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.window .bar i{width:11px;height:11px;border-radius:50%;background:#2c313b}
+.window img{display:block;width:100%;height:auto}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;font-weight:800}
+.sub{color:var(--sub);margin:0 0 28px;max-width:44em}
+.gallery{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px}
+.gallery figure{flex:0 0 min(560px,86%);scroll-snap-align:start;margin:0}
+.gallery figcaption{padding:12px 4px 0;color:var(--sub);font-size:15px}
+.gallery figcaption b{color:var(--ink);font-weight:600}
+.gnav{display:flex;gap:8px;margin-top:12px}
+.gnav button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;cursor:pointer}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.cat h3{margin:0 0 4px;font-size:19px;display:flex;justify-content:space-between;gap:10px}
+.cat h3 small{color:var(--acc2);font-weight:600;font-size:14px;white-space:nowrap}
+.cat p{margin:0 0 12px;color:var(--sub);font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{font-size:13px;padding:4px 9px;border-radius:999px;background:#22262e;color:#d6d9df}
+.alt{background:var(--panel);border-block:1px solid var(--line)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;counter-reset:s}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.step h3{margin:0 0 8px;font-size:18px}
+.step h3::before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--acc);color:#fff;font-size:15px;margin-right:10px}
+.step p{margin:0 0 10px;color:var(--sub);font-size:15px}
+.code{position:relative;background:#0b0d10;border:1px solid var(--line);border-radius:10px;margin:8px 0}
+.code pre{margin:0;padding:12px 84px 12px 14px;overflow-x:auto;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#e7e9ee}
+.code button{position:absolute;top:6px;right:6px;min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 13px Inter,sans-serif;cursor:pointer}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;background:#22262e;padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+.faq details{border-bottom:1px solid var(--line);padding:14px 0}
+.faq summary{cursor:pointer;font-weight:600;font-size:17px}
+.faq details p{color:var(--sub);margin:10px 0 0}
+.req{list-style:none;padding:0;margin:0}
+.req li{padding:12px 0;border-bottom:1px solid var(--line);display:flex;gap:12px}
+.req li::before{content:"";flex:none;width:10px;height:10px;margin-top:8px;border-radius:3px;background:var(--acc)}
+footer{border-top:1px solid var(--line);color:var(--sub);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between}
+@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero .shot{order:2}.hero .copy{order:1}}
+@media(max-width:600px){.links{display:none}.lead{font-size:17px}}
+@media(prefers-reduced-motion:no-preference){.window{animation:rise .7s ease-out both}@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#ff6a2b"/><path d="M13 5c3 4 6 6 6 10a6 6 0 0 1-12 0c0-2 1-3.5 2.5-4.5C9.8 13 11 14 12 14c-.5-3 0-6 1-9z" fill="#fff"/></svg>Ember Client</a>
+  <div class="links"><a href="#features">Features</a><a href="#modules">Modules</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="https://github.com/kovyx/ember-client">GitHub</a></div>
+</div></nav>
+
+<header class="band" id="top"><div class="wrap hero">
+  <div class="copy">
+    <h1>Ember Client<span>A HUD and visuals mod for Minecraft Bedrock on Linux</span></h1>
+    <p class="lead">63 modules for the Minecraft Bedrock Launcher (mcpelauncher): FPS, CPS and keystrokes, crosshairs, zoom, screen shaders, timers, system stats and screenshots. Includes a drag-and-drop HUD editor, a theme studio and profiles. Press Right Shift in game to open it.</p>
+    <div class="dl">
+      <a class="btn primary" href="https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.zip">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 20h16" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download for Linux
+      </a>
+      <a class="btn ghost" href="#install">How to install</a>
+      <a class="btn ghost" href="https://github.com/kovyx/ember-client">Source code</a>
+    </div>
+    <div class="meta">Version 2.0 · x86_64 · .zip 238 KB · also as <a href="https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.tar.gz">.tar.gz</a></div>
+  </div>
+  <div class="shot"><div class="window"><div class="bar"><i></i><i></i><i></i></div><img src="img/shot-modules.png" width="720" height="459" alt="The Ember Client menu open over Minecraft's title screen: a sidebar of categories and a grid of module cards with orange toggles"></div></div>
+</div></header>
+
+<section class="band alt" id="features"><div class="wrap">
+  <h2>Everything is set up in game</h2>
+  <p class="sub">Every module has a settings page with live preview, reset buttons and a toggle key. The HUD editor lets you move and resize everything right on screen.</p>
+  <div class="gallery" id="gal">
+    <figure><div class="window"><img src="img/shot-editor.png" width="720" height="459" alt="HUD editor: the FPS and CPS boxes are selected on screen with a properties panel on the right"></div><figcaption><b>HUD editor.</b> Drag, resize and snap elements, with layers, undo/redo and per-element styles.</figcaption></figure>
+    <figure><div class="window"><img src="img/shot-themes.png" width="720" height="459" alt="Theme Studio with twelve preset themes including Ember Default, AMOLED Black, Midnight Blue and Arctic"></div><figcaption><b>Theme Studio.</b> 12 presets, 29 color slots, gradients, a color picker with eyedropper, and themes you can export.</figcaption></figure>
+    <figure><div class="window"><img src="img/shot-crosshair.png" width="720" height="459" alt="Crosshair settings page with style, size, thickness, gap, color, opacity and outline controls"></div><figcaption><b>Module settings.</b> Sliders, colors and choices, plus a search box that searches every setting.</figcaption></figure>
+  </div>
+  <div class="gnav"><button type="button" id="prev" aria-label="Previous screenshot">‹</button><button type="button" id="next" aria-label="Next screenshot">›</button></div>
+</div></section>
+
+<section class="band" id="modules"><div class="wrap">
+  <h2>63 modules in five categories</h2>
+  <p class="sub">Turn on only what you want. Every module can be toggled from the menu or with its own key.</p>
+  <div class="cats" id="cats"></div>
+</div></section>
+
+<section class="band alt" id="install"><div class="wrap">
+  <h2>Install in a minute</h2>
+  <p class="sub">You need the <a href="https://mcpelauncher.readthedocs.io/">Minecraft Bedrock Launcher</a> with your own copy of Minecraft already installed and started once. Flatpak, AppImage and native installs all work.</p>
+  <div class="steps">
+    <div class="step"><h3>Download and extract</h3><p>Download the zip above, close Minecraft, then extract it and open a terminal in the extracted folder.</p>
+      <div class="code"><pre>unzip ember-client-2.0-linux-x86_64.zip
+cd ember-client-2.0</pre><button type="button" data-copy>Copy</button></div></div>
+    <div class="step"><h3>Run the installer</h3><p>It finds your launcher's mods folder and copies the mod there.</p>
+      <div class="code"><pre>sh install.sh</pre><button type="button" data-copy>Copy</button></div></div>
+    <div class="step"><h3>Play</h3><p>Start Minecraft from the launcher and press <b>Right Shift</b> to open Ember. To update later, run the new version's installer. Your settings are kept.</p></div>
+  </div>
+  <div class="two" style="margin-top:28px">
+    <div><h3>Manual install</h3><p class="sub" style="margin-bottom:8px">Copy <code>libember_client.so</code> into the launcher's <code>mods</code> folder:</p>
+      <div class="code"><pre># Flatpak
+~/.var/app/io.mrarm.mcpelauncher/data/mcpelauncher/mods/
+# AppImage or native
+~/.local/share/mcpelauncher/mods/</pre><button type="button" data-copy>Copy</button></div></div>
+    <div><h3>Uninstall</h3><p class="sub" style="margin-bottom:8px">Close Minecraft and run this. It removes the mod and puts back every game and launcher setting Ember changed. Add <code>--all</code> to delete your Ember settings too.</p>
+      <div class="code"><pre>sh uninstall.sh</pre><button type="button" data-copy>Copy</button></div></div>
+  </div>
+</div></section>
+
+<section class="band" id="faq"><div class="wrap two">
+  <div>
+    <h2>Requirements</h2>
+    <ul class="req">
+      <li>Linux on a 64-bit Intel or AMD processor (x86_64)</li>
+      <li>Minecraft Bedrock Launcher (mcpelauncher): Flatpak, AppImage or native</li>
+      <li>Minecraft Bedrock that you own, installed through the launcher</li>
+      <li>Any OpenGL ES 3 graphics: Intel, AMD or NVIDIA</li>
+    </ul>
+  </div>
+  <div class="faq">
+    <h2>FAQ</h2>
+    <details><summary>Is this a hacked client?</summary><p>No. Ember draws on top of the game and reads public system info such as CPU, network and battery. It has no cheats and does not change gameplay. Some servers ban any client mods, so use it at your own risk.</p></details>
+    <details><summary>Does it make the game faster?</summary><p>The Optimization modules can: FPS Unlock, Graphics Boost, GL Threading and Skip GL Error Checks. They are all off by default, apply after a restart and are undone when turned off. On slower PCs, keeping VSync on usually looks smoother than an unlocked frame rate.</p></details>
+    <details><summary>Why is there no armor HUD, coordinates or chunk borders?</summary><p>Those need data from inside the game, and the launcher's mod interface doesn't give mods access to it. Ember only includes features that actually work.</p></details>
+    <details><summary>Clear Water and Hurt Color don't do anything</summary><p>These two build a resource pack called "Ember Tweaks". After turning one on and restarting, activate the pack once in Minecraft under Settings > Global Resources.</p></details>
+    <details><summary>Where are my settings stored?</summary><p>In the <code>ember</code> folder next to the launcher's <code>mods</code> folder. Profiles, themes, HUD layouts and backups are all kept there.</p></details>
+    <details><summary>Windows or macOS?</summary><p>Not right now. Ember is built for the Linux launcher only.</p></details>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <div>Ember Client 2.0 · SHA-256 of the zip: <code>970b335d22b04d0677cb078a51b7d1bd857374e9c0f8d9eeac9022c2a0dfbb93</code></div>
+  <div>Open source under the <a href="https://github.com/kovyx/ember-client/blob/main/LICENSE">MIT license</a>. Uses the Inter typeface (SIL Open Font License) and stb_truetype (public domain). Not affiliated with Mojang or Microsoft. Minecraft is a trademark of Mojang Studios.</div>
+</div></footer>
+
+<script>
+{
+const CATS = [
+  ["HUD", "Information on screen while you play", ["Watermark","Module List","FPS","CPS","Keystrokes","Clock","Session Timer","Custom Text ×4","Info Screen","Stopwatch","Countdown Timer","Pomodoro","Key History","Mouse Stats","Input Stats","AFK Timer","Click Counter","Play Goal","Event Countdown","Calendar","Sticky Note","Mouse Visualizer","Ticker"]],
+  ["Render", "Crosshairs, zoom and screen shaders", ["Crosshair","Zoom","Fullbright","Color Filter","Motion Blur","Vignette","Sharpen","Chromatic Aberration","Pixelate","Film Grain","CRT Scanlines","Color Blind Assist","Night Light","Screen Filter","Cinematic Bars","Builder Grid","Screen Tint","Deepfry","Analog Horror","Clear Water & Lava","Hurt Color"]],
+  ["Utility", "Screenshots, limits and reminders", ["Screenshot (PNG)","FPS Limiter","Break Reminder","Hourly Chime","Low FPS Alert","Alarm","Battery Alert"]],
+  ["System", "Your PC's vitals in game", ["System Stats","Frame Graph","Battery","Network","Temperatures","System Info","Process Monitor"]],
+  ["Optimization", "Off by default and undone when turned off", ["FPS Unlock","GL Threading","Skip GL Error Checks","Graphics Boost","Smooth Frames"]]
+];
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("cats").innerHTML = CATS.map(([n, d, list]) =>
+  `<div class="cat"><h3>${esc(n)}<small>${list.length}</small></h3><p>${esc(d)}</p><div class="chips">${list.map(m => `<span>${esc(m)}</span>`).join("")}</div></div>`).join("");
+
+const gal = document.getElementById("gal");
+const step = dir => { const f = gal.querySelector("figure"); gal.scrollBy({left: dir * (f.offsetWidth + 18), behavior: "smooth"}); };
+document.getElementById("prev").addEventListener("click", () => step(-1));
+document.getElementById("next").addEventListener("click", () => step(1));
+gal.addEventListener("keydown", e => { if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
+gal.tabIndex = 0;
+
+for (const b of document.querySelectorAll("[data-copy]")) {
+  b.addEventListener("click", async () => {
+    const text = b.parentElement.querySelector("pre").textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
+    catch (e) { b.textContent = "Select it"; }
+    setTimeout(() => { b.textContent = "Copy"; }, 1600);
+  });
+}
+
+
+}
+</script>
+</body>
+</html>
