@@ -2,3 +2,5 @@ build/
 stubs/*.so
 release/
 *.ppm
+media/
+dist/

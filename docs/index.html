@@ -77,7 +77,8 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em;bac
 .req li::before{content:"";flex:none;width:10px;height:10px;margin-top:8px;border-radius:3px;background:var(--acc)}
 footer{border-top:1px solid var(--line);color:var(--sub);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between}
-@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero .shot{order:2}.hero .copy{order:1}}
+.lgrid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,56px);align-items:start}
+@media(max-width:860px){.lgrid,.hero,.two{grid-template-columns:minmax(0,1fr)}.hero .shot{order:2}.hero .copy{order:1}}
 @media(max-width:600px){.links{display:none}.lead{font-size:17px}}
 @media(prefers-reduced-motion:no-preference){.window{animation:rise .7s ease-out both}@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}}
 </style>
@@ -85,7 +86,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-bet
 <body>
 <nav><div class="wrap">
   <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#ff6a2b"/><path d="M13 5c3 4 6 6 6 10a6 6 0 0 1-12 0c0-2 1-3.5 2.5-4.5C9.8 13 11 14 12 14c-.5-3 0-6 1-9z" fill="#fff"/></svg>Ember Client</a>
-  <div class="links"><a href="#features">Features</a><a href="#modules">Modules</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="https://github.com/kovyx/ember-client">GitHub</a></div>
+  <div class="links"><a href="#features">Features</a><a href="#modules">Modules</a><a href="#launcher">Launcher</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="https://github.com/kovyx/ember-client">GitHub</a></div>
 </div></nav>
 
 <header class="band" id="top"><div class="wrap hero">
@@ -97,8 +98,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-bet
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 20h16" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         Download for Linux
       </a>
+      <a class="btn ghost" href="#launcher">Get Ember Launcher</a>
       <a class="btn ghost" href="#install">How to install</a>
-      <a class="btn ghost" href="https://github.com/kovyx/ember-client">Source code</a>
     </div>
     <div class="meta">Version 2.0 · x86_64 · .zip 238 KB · also as <a href="https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.tar.gz">.tar.gz</a></div>
   </div>
@@ -122,7 +123,43 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-bet
   <div class="cats" id="cats"></div>
 </div></section>
 
-<section class="band alt" id="install"><div class="wrap">
+<section class="band alt" id="launcher"><div class="wrap">
+  <h2>Ember Launcher</h2>
+  <p class="sub">A desktop app that starts Minecraft with Ember in one click. It uses the Minecraft Bedrock Launcher and the copy of Minecraft you already own. Nothing is bought or downloaded twice, and your Google sign-in stays with the official launcher.</p>
+  <div class="lgrid">
+    <div>
+      <div class="window"><div class="bar"><i></i><i></i><i></i></div><img src="img/launcher-play.png" width="1180" height="740" loading="lazy" alt="Ember Launcher's Play page in a crimson theme: a big PLAY button, version and Ember profile pickers, and cards for Minecraft, the client and what's new"></div>
+      <div class="window" style="margin-top:18px"><div class="bar"><i></i><i></i><i></i></div><img src="img/launcher-customize.png" width="1180" height="740" loading="lazy" alt="The Customize page: theme cards, accent color, and six animated background previews"></div>
+    </div>
+    <div>
+      <ul class="req">
+        <li>One-click Play with your version and Ember profile (Default, PvP, Survival or your own)</li>
+        <li>Install, update and uninstall Ember Client from the app, with release notes</li>
+        <li>12 themes, including Sync with Ember, which copies your in-game profile's theme</li>
+        <li>Custom accent color, 6 animated backgrounds, floating embers, glow, parallax</li>
+        <li>6 animation styles, speed control, 5 page transitions, hover and press effects</li>
+        <li>Roundness, interface scale, compact sidebar, your name in the greeting</li>
+        <li>Hides while you play and comes back when Minecraft closes</li>
+      </ul>
+      <div class="dl" style="margin-top:22px">
+        <a class="btn primary" href="https://github.com/kovyx/ember-client/releases/latest/download/ember-launcher-linux-x86_64.tar.gz"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 20h16" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Ember Launcher</a>
+      </div>
+      <div class="meta">Version 1.0 · Linux x86_64 · .tar.gz · free and open source</div>
+    </div>
+  </div>
+  <h3 style="margin-top:36px">How to install Ember Launcher</h3>
+  <div class="steps">
+    <div class="step"><h3>Have Minecraft ready</h3><p>Install the <a href="https://mcpelauncher.readthedocs.io/">Minecraft Bedrock Launcher</a>, sign in, and download a Minecraft version once. That's your own copy; Ember Launcher uses it.</p></div>
+    <div class="step"><h3>Paste this in a terminal</h3><p>Downloads the launcher, installs it into <code>~/.local</code> (no sudo) and adds it to your application menu.</p>
+      <div class="code"><pre>cd "$(mktemp -d)" && curl -fsSL https://github.com/kovyx/ember-client/releases/latest/download/ember-launcher-linux-x86_64.tar.gz | tar xz && sh ember-launcher/install.sh</pre><button type="button" data-copy>Copy</button></div>
+      <p class="sub" style="margin-top:10px">Used the download button instead? Run: <code>cd ~/Downloads &amp;&amp; tar xzf ember-launcher-linux-x86_64.tar.gz &amp;&amp; sh ember-launcher/install.sh</code></p></div>
+    <div class="step"><h3>Open it and press Play</h3><p>Search <b>Ember Launcher</b> in your application menu. If Ember Client isn't installed yet, click <b>Install</b> on the Ember page, then press <b>Play</b>. Right-click the app icon for a direct <b>Play Minecraft</b> shortcut.</p></div>
+  </div>
+  <div style="margin-top:22px"><h3>Uninstall the launcher</h3><p class="sub" style="margin-bottom:8px">Removes only the launcher. Ember Client and Minecraft stay installed.</p>
+    <div class="code"><pre>cd "$(mktemp -d)" && curl -fsSL https://github.com/kovyx/ember-client/releases/latest/download/ember-launcher-linux-x86_64.tar.gz | tar xz && sh ember-launcher/uninstall.sh</pre><button type="button" data-copy>Copy</button></div></div>
+</div></section>
+
+<section class="band" id="install"><div class="wrap">
   <h2>Install in a minute</h2>
   <p class="sub">You need the <a href="https://mcpelauncher.readthedocs.io/">Minecraft Bedrock Launcher</a> with your own copy of Minecraft already installed and started once. Flatpak, AppImage and native installs all work.</p>
   <div class="steps">
@@ -143,7 +180,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-bet
   </div>
 </div></section>
 
-<section class="band" id="faq"><div class="wrap two">
+<section class="band alt" id="faq"><div class="wrap two">
   <div>
     <h2>Requirements</h2>
     <ul class="req">
@@ -155,6 +192,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-bet
   </div>
   <div class="faq">
     <h2>FAQ</h2>
+    <details><summary>Do I have to buy Minecraft again for Ember Launcher?</summary><p>No. Ember Launcher starts the copy you already installed with the Minecraft Bedrock Launcher. It never downloads or sells Minecraft and never asks for your account.</p></details>
     <details><summary>Is this a hacked client?</summary><p>No. Ember draws on top of the game and reads public system info such as CPU, network and battery. It has no cheats and does not change gameplay. Some servers ban any third-party client, so use it at your own risk.</p></details>
     <details><summary>Does it make the game faster?</summary><p>The Optimization modules can: FPS Unlock, Graphics Boost, GL Threading and Skip GL Error Checks. They are all off by default, apply after a restart and are undone when turned off. On slower PCs, keeping VSync on usually looks smoother than an unlocked frame rate.</p></details>
     <details><summary>Why is there no armor HUD, coordinates or chunk borders?</summary><p>Those need data from inside the game, and the launcher doesn't give clients access to it. Ember only includes features that actually work.</p></details>

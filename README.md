@@ -34,6 +34,27 @@ No cheats: Ember only draws on top of the game and reads public system info.
 |---|---|---|
 | <img src="docs/img/shot-editor.png" alt="HUD editor with the FPS box selected and its properties panel" width="300"> | <img src="docs/img/shot-themes.png" alt="Theme Studio with twelve preset themes" width="300"> | <img src="docs/img/shot-crosshair.png" alt="Crosshair settings: style, size, gap, color and outline" width="300"> |
 
+## Ember Launcher
+
+![Ember Launcher](docs/img/launcher-play.png)
+
+A desktop app that starts Minecraft with Ember in one click. It uses the Minecraft Bedrock Launcher and the copy of Minecraft you already own: nothing is bought or downloaded twice, and your sign-in stays with the official launcher.
+
+- One-click Play with your version and Ember profile
+- Install, update and uninstall Ember Client from the app
+- 12 themes (including Sync with Ember), custom accent, 6 animated backgrounds, floating embers, glow and parallax
+- 6 animation styles, speed control, 5 page transitions, hover and press effects, roundness, interface scale, compact sidebar
+
+**Install** (no sudo; adds Ember Launcher to your application menu):
+
+```sh
+cd "$(mktemp -d)" && curl -fsSL https://github.com/kovyx/ember-client/releases/latest/download/ember-launcher-linux-x86_64.tar.gz | tar xz && sh ember-launcher/install.sh
+```
+
+Then open **Ember Launcher** from your application menu. You need the [Minecraft Bedrock Launcher](https://mcpelauncher.readthedocs.io/) with a Minecraft version downloaded once. To remove it, run the same command with `uninstall.sh` instead of `install.sh`.
+
+Build it yourself: `sh launcher/build.sh` (only needs gcc; X11 and EGL are loaded at runtime).
+
 ## Install
 **You need:** Linux on x86_64, and the [Minecraft Bedrock Launcher](https://mcpelauncher.readthedocs.io/)
 (Flatpak, AppImage or native) with your own copy of Minecraft installed and started once.

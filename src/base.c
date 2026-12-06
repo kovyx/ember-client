@@ -12,7 +12,9 @@
 
 #define EMBER_VERSION "2.0"
 
-#ifdef _WIN32
+#if defined(EMBER_LAUNCHER)
+#include "../launcher/plat.h"   /* Ember Launcher: a normal Linux program with the real libc */
+#elif defined(_WIN32)
 #include "win/plat_win.h"
 #else
 /* ================================================================ libc (bionic, via launcher shim) */
