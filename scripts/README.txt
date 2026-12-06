@@ -1,6 +1,6 @@
 Ember Client 2.0 for Minecraft Bedrock on Linux
 ================================================
-A HUD, visuals and performance mod for the Minecraft Bedrock Launcher (mcpelauncher).
+A HUD, visuals and performance client for Minecraft Bedrock on Linux (mcpelauncher).
 63 modules: FPS/CPS/keystrokes HUD, crosshair, zoom, screen shaders, timers, system stats,
 screenshots, an FPS unlock and game graphics boost, themes, a drag-and-drop HUD editor and profiles.
 
@@ -24,13 +24,13 @@ Run install.sh from the new version, then restart Minecraft. Your settings are k
 
 UNINSTALL
 Close Minecraft and run:   sh uninstall.sh
-It removes the mod and puts back every game and launcher setting Ember changed
+It removes Ember and puts back every game and launcher setting Ember changed
 (launcher VSync, graphics settings, the Ember Tweaks resource pack). Add --all to also delete
 your Ember settings.
 
 GOOD TO KNOW
 - Ember only draws on top of the game and reads public system info (CPU, network, battery).
-  It has no cheats and does not change gameplay, but some servers ban any client mods. Use it at your own risk.
+  It has no cheats and does not change gameplay, but some servers ban any third-party client. Use it at your own risk.
 - Settings live in the "ember" folder next to "mods".
 - Optimization modules (FPS Unlock, Graphics Boost, GL Threading, Skip GL Error Checks) change settings that
   apply the next time Minecraft starts. All are off by default and are undone when turned off.

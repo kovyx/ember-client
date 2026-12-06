@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE  occasion: a mod's home page, confident and gamer-friendly but tidy
-   IDEA   the client's own menu: the page wears Ember's dark panel, orange accent and Inter, like the mod itself
+/* VOICE  occasion: a client's home page, confident and gamer-friendly but tidy
+   IDEA   the client's own menu: the page wears Ember's dark panel, orange accent and Inter, like the client itself
    PICTURE the real in-game menu screenshot, large, as the hero; three more real screens in a scroller
    COLOUR  Ember's defaults: deep panel #111318, card #1a1d24, orange #ff6a2b, white ink (one fixed dark world)
    TYPE    Inter 800 titles, Inter 400/500 text, the client's own typeface
@@ -90,7 +90,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-bet
 
 <header class="band" id="top"><div class="wrap hero">
   <div class="copy">
-    <h1>Ember Client<span>A HUD and visuals mod for Minecraft Bedrock on Linux</span></h1>
+    <h1>Ember Client<span>A HUD and visuals client for Minecraft Bedrock on Linux, with 63 modules</span></h1>
     <p class="lead">63 modules for the Minecraft Bedrock Launcher (mcpelauncher): FPS, CPS and keystrokes, crosshairs, zoom, screen shaders, timers, system stats and screenshots. Includes a drag-and-drop HUD editor, a theme studio and profiles. Press Right Shift in game to open it.</p>
     <div class="dl">
       <a class="btn primary" href="https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.zip">
@@ -138,7 +138,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-bet
 ~/.var/app/io.mrarm.mcpelauncher/data/mcpelauncher/mods/
 # AppImage or native
 ~/.local/share/mcpelauncher/mods/</pre><button type="button" data-copy>Copy</button></div></div>
-    <div><h3>Uninstall</h3><p class="sub" style="margin-bottom:8px">Close Minecraft and run this. It removes the mod and puts back every game and launcher setting Ember changed. Add <code>--all</code> to delete your Ember settings too.</p>
+    <div><h3>Uninstall</h3><p class="sub" style="margin-bottom:8px">Close Minecraft and run this. It removes Ember and puts back every game and launcher setting Ember changed. Add <code>--all</code> to delete your Ember settings too.</p>
       <div class="code"><pre>cd "$(mktemp -d)" && curl -fsSL https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.tar.gz | tar xz && sh ember-client-2.0/uninstall.sh</pre><button type="button" data-copy>Copy</button></div></div>
   </div>
 </div></section>
@@ -155,9 +155,9 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-bet
   </div>
   <div class="faq">
     <h2>FAQ</h2>
-    <details><summary>Is this a hacked client?</summary><p>No. Ember draws on top of the game and reads public system info such as CPU, network and battery. It has no cheats and does not change gameplay. Some servers ban any client mods, so use it at your own risk.</p></details>
+    <details><summary>Is this a hacked client?</summary><p>No. Ember draws on top of the game and reads public system info such as CPU, network and battery. It has no cheats and does not change gameplay. Some servers ban any third-party client, so use it at your own risk.</p></details>
     <details><summary>Does it make the game faster?</summary><p>The Optimization modules can: FPS Unlock, Graphics Boost, GL Threading and Skip GL Error Checks. They are all off by default, apply after a restart and are undone when turned off. On slower PCs, keeping VSync on usually looks smoother than an unlocked frame rate.</p></details>
-    <details><summary>Why is there no armor HUD, coordinates or chunk borders?</summary><p>Those need data from inside the game, and the launcher's mod interface doesn't give mods access to it. Ember only includes features that actually work.</p></details>
+    <details><summary>Why is there no armor HUD, coordinates or chunk borders?</summary><p>Those need data from inside the game, and the launcher doesn't give clients access to it. Ember only includes features that actually work.</p></details>
     <details><summary>Clear Water and Hurt Color don't do anything</summary><p>These two build a resource pack called "Ember Tweaks". After turning one on and restarting, activate the pack once in Minecraft under Settings > Global Resources.</p></details>
     <details><summary>Where are my settings stored?</summary><p>In the <code>ember</code> folder next to the launcher's <code>mods</code> folder. Profiles, themes, HUD layouts and backups are all kept there.</p></details>
     <details><summary>Windows or macOS?</summary><p>Not right now. Ember is built for the Linux launcher only.</p></details>
@@ -165,7 +165,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-bet
 </div></section>
 
 <footer class="band"><div class="wrap">
-  <div>Ember Client 2.0 · SHA-256 of the zip: <code>970b335d22b04d0677cb078a51b7d1bd857374e9c0f8d9eeac9022c2a0dfbb93</code></div>
+  <div>Ember Client 2.0 · SHA-256 of the zip: <code>7238b9449b7178558f0cc4d60ab07fa77612081e60da568a827c9550069a947c</code></div>
   <div>Open source under the <a href="https://github.com/kovyx/ember-client/blob/main/LICENSE">MIT license</a>. Uses the Inter typeface (SIL Open Font License) and stb_truetype (public domain). Not affiliated with Mojang or Microsoft. Minecraft is a trademark of Mojang Studios.</div>
 </div></footer>
 
