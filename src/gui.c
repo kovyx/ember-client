@@ -1,5 +1,6 @@
 /* ================================================================ click GUI */
 static double grid_open_t;
+static void close_gui(void);
 static int match_search(Module *m) { return ci_has(m->name, search) || ci_has(m->desc, search); }
 static void open_module_page(int m) { view = VIEW_MODULES; page = m; sscroll = sscroll_t = 0; t_page = 0; popup = POP_NONE; }
 static void goto_settings(int p) { view = VIEW_SETTINGS; set_page = p; sscroll = sscroll_t = 0; t_page = 0; set_search[0] = 0; }
@@ -56,6 +57,7 @@ static void sidebar_modules(float X, float Y, float SBW, float H, float ox) {
     text_ns(bx + 10 * s, cy, "SETTINGS", 10 * s, C_DIM); cy += 18 * s * k;
     static const struct { const char *n; int p; } links[] = {{"Settings", SP_OVERVIEW}, {"Theme Studio", SP_THEMES}, {"Keybinds", SP_KEYS}, {"Profiles", SP_PROFILES}};
     for (int i = 0; i < 4; i++) {
+        if (links[i].p == SP_KEYS && !KEYS_UI) continue;
         if (side_item(bx, cy, bw, bh, links[i].n, 0, links[i].p == SP_PROFILES ? prof_names[active_prof] : 0)) goto_settings(links[i].p);
         cy += bh + gap;
     }
@@ -69,11 +71,12 @@ static void sidebar_settings(float X, float Y, float SBW, float H, float ox) {
     if (side_item(bx, top, bw, bh, "< Back to modules", 0, 0)) { view = VIEW_MODULES; page = -1; t_page = 0; grid_open_t = t_now; set_search[0] = 0; }
     float ly = top + bh + 10 * s, lh = Y + H - 12 * s - ly;
     rect(bx + 8 * s, ly - 5 * s, bw - 16 * s, 1, C_LINE);
-    float content = SP_COUNT * (bh + 3 * s);
+    float content = (SP_COUNT - !KEYS_UI) * (bh + 3 * s);
     int hov = in_rect(X, ly, SBW, lh);
     set_clip(X, ly, SBW, lh);
     float cy = ly - side_scroll;
     for (int p = 0; p < SP_COUNT; p++) {
+        if (p == SP_KEYS && !KEYS_UI) continue;
         if (side_item(bx, cy, bw, bh, sp_names[p], p == set_page && !set_search[0], 0)) { set_page = p; sscroll = sscroll_t = 0; t_page = 0; set_search[0] = 0; renaming = -1; }
         cy += bh + 3 * s;
     }
@@ -304,9 +307,22 @@ static void draw_gui(void) {
     } else if (page >= 0) draw_module_page(MX, MY, MW, GY, GH, off);
     else draw_module_grid(MX + off, GY, MW, GH);
     g_alpha = k;
+#ifdef EMBER_ANDROID
+    {   /* close button: beside the window, or above it when the screen has no room at the side */
+        float b = 40 * s, bx = X + W + 12 * s, by = Y; if (bx + b > SW - 4) { bx = X + W - b; by = maxf(2, Y - b - 8 * s); }
+        int hov = in_rect(bx - 6 * s, by - 6 * s, b + 12 * s, b + 12 * s);
+        circle(bx + b / 2, by + b / 2, b / 2, hov ? TC(TH_BTN_H) : TC(TH_PANEL));
+        for (int i = -5; i <= 5; i++) { circle(bx + b / 2 + i * 1.4f * s, by + b / 2 + i * 1.4f * s, 1.5f * s, C_TEXT); circle(bx + b / 2 + i * 1.4f * s, by + b / 2 - i * 1.4f * s, 1.5f * s, C_TEXT); }
+        if (hov && mpress) { mpress = 0; close_gui(); }
+    }
+#endif
     /* ---- footer: save state + hint */
     {
+#ifdef EMBER_ANDROID
+        const char *b = "Back or X to close";
+#else
         char b[64]; snprintf(b, sizeof b, "%s or Esc to close", key_name(SI(M_GENERAL, G_MENUKEY)));
+#endif
         float ts = 11 * s; text_ns(X + W - 16 * s - text_w(b, ts), Y + H + 10 * s, b, ts, 0x99FFFFFF);
         if (SB(M_GENERAL, G_SAVEIND)) {
             float fx = X + 16 * s, fy = Y + H + 10 * s;

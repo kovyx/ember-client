@@ -1,6 +1,6 @@
 /* ================================================================ HUD */
 typedef struct { float s, ts, pad, r, bw, lh; col_t text, acc, acc2, bg, border; int shadow, bar, chroma, cspeed, align; float minw; } Sty;
-static float hud_base(void) { return SV(M_APPEAR, A_HUDSCALE) * clampf(SH / 900.f, 0.7f, 2.2f); }
+static float hud_base(void) { return SV(M_APPEAR, A_HUDSCALE) * clampf(SH / 900.f, 0.7f, 2.2f) * TOUCH_UI; }
 static void hud_text_style(int m) {
     const char *fn = m >= 0 && mods[m].style >= 0 && STY(m, SS_FONT).str[0] ? STY(m, SS_FONT).str : mods[M_FONTS].s[F_HUDFONT].str;
     ts_hud.f = font_get(fn);
@@ -455,4 +455,52 @@ static void draw_hud(float fade) {
     }
     tst = &ts_gui;
     g_shadow = 1;
+}
+
+/* The HUD is kept on the GPU and rebuilt at most 30 times a second, or right away when a key or mouse button
+ * changes. Frames in between only redraw the stored buffer: no text layout, no formatting, no upload. */
+#define HUD_INTERVAL 0.030
+static double hud_built_t; static float hud_dt; static double hud_uncached_until;
+static void hud_replay(void) {
+    if (!nrec) return;
+    glBindVertexArray(hud_vao);
+    int clip = 0, box = 0;
+    for (int i = 0; i < nrec; i++) {
+        const RecCmd *r = &rec[i];
+        if (r->tex != cur_tex) { glBindTexture(GL_TEXTURE_2D, r->tex); cur_tex = r->tex; }
+        if (r->clip) { scissor(r->sc[0], r->sc[1], r->sc[2], r->sc[3]); clip = 1; }
+        else if (clip) { glDisable(GL_SCISSOR_TEST); clip = 0; }
+        if (r->box_on != box) { box = r->box_on; glUniform4f(u_post, 1, 1, 1, box ? 2 : 0); }
+        if (box) { glUniform4f(u_box, r->box[0], r->box[1], r->box[2], r->box[3]); glUniform4f(u_bc, r->bc[0], r->bc[1], r->bc[2], r->bc[3]); }
+        glDrawArrays(GL_TRIANGLES, r->first, r->count);
+    }
+    if (clip) glDisable(GL_SCISSOR_TEST);
+    if (box) glUniform4f(u_post, 1, 1, 1, 0);
+    glBindVertexArray(vao);
+}
+static void draw_hud_cached(void) {
+    static float cw, ch;
+    hud_dt += dt;
+    if (!vao || t_now < hud_uncached_until) { hud_dt = 0; hud_dirty = 1; draw_hud(1); return; }
+    flush();
+    if (hud_dirty || cw != SW || ch != SH || t_now - hud_built_t >= HUD_INTERVAL) {
+        float frame_dt = dt; dt = minf(hud_dt, 0.1f); hud_dt = 0;   /* animations advance by the time since the last build */
+        hud_dirty = 0; cw = SW; ch = SH; hud_built_t = t_now;
+        rec_cur = (RecCmd){0}; nrec = rec_first = rec_full = 0; rec_on = 1;
+        draw_hud(1);
+        flush(); rec_on = 0;
+        int n = nv; nv = 0; clip_on = 0;
+        if (rec_full) {   /* unusually large HUD: draw it directly for a while */
+            nrec = 0; hud_dirty = 1; hud_uncached_until = t_now + 5;
+            dt = 0; need_tex(tex_atlas); draw_hud(1); dt = frame_dt;
+            return;
+        }
+        dt = frame_dt;
+        if (n) {
+            glBindBuffer(GL_ARRAY_BUFFER, hud_vbo);
+            glBufferData(GL_ARRAY_BUFFER, n * (GLsizeiptr)sizeof(Vtx), vb, GL_STREAM_DRAW);
+            glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        }
+    }
+    hud_replay();
 }

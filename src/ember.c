@@ -21,3 +21,9 @@
 #include "gui.c"       /* the main menu window */
 #include "editor.c"    /* HUD layout editor */
 #include "main.c"      /* per-frame logic and entry points */
+#ifdef EMBER_ANDROID
+#include "android/plat_android.c"  /* LeviLauncher entry points, hooks, input callbacks */
+#endif
+#ifdef _WIN32
+#include "win/client_api.c"        /* what win/client_win.c (hooks, window, GameInput) calls */
+#endif

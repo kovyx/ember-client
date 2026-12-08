@@ -70,8 +70,12 @@ static void fonts_scan(void) {
     snprintf(user_fonts, sizeof user_fonts, "%s/Microsoft/Windows/Fonts", la ? la : "C:");
     const char *const dirs[] = {"C:/Windows/Fonts", user_fonts};
 #else
+#ifdef EMBER_ANDROID
+    static const char *const dirs[] = {"/system/fonts"};
+#else
     static const char *const dirs[] = {"/run/host/user-fonts", "/run/host/fonts/TTF", "/run/host/fonts/truetype", "/run/host/fonts/inter",
                                        "/run/host/fonts/liberation", "/usr/share/fonts/TTF", "/usr/share/fonts/dejavu", "/usr/share/fonts/liberation-fonts"};
+#endif
 #endif
     for (unsigned i = 0; i < sizeof dirs / sizeof *dirs; i++) scan_dir(dirs[i], 1);
     /* simple sort by name so the list is stable */
@@ -85,6 +89,7 @@ static void fonts_scan(void) {
     fonts_scanned = 1;
 }
 static void notify_font_error(const char *name);
+static int hud_dirty;   /* state.c: the cached HUD must be rebuilt */
 static int bake_font(Font *f, const char *path) {
     static unsigned char file[6 << 20], bmp[512 * 512], rgba[512 * 512 * 4];
     FILE *fp = fopen(path, "r"); if (!fp) return 0;
@@ -123,7 +128,7 @@ static int bake_font(Font *f, const char *path) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 512, 512, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     glPixelStorei(GL_UNPACK_ALIGNMENT, old_al);
-    cur_tex = f->tex;
+    cur_tex = f->tex; hud_dirty = 1;
     f->tw = f->th = 512;
     return 1;
 }

@@ -91,6 +91,18 @@ static const char *FS =
     "    gl_FragColor=vec4(clamp(c,0.0,1.0), vc.a); }\n"
     "  else gl_FragColor=s*vc; }\n";
 
+/* small shader for everything except full-screen effects: text, shapes and rounded boxes */
+static const char *FS_UI =
+    "uniform sampler2D utex; uniform vec4 upost; uniform vec4 ubox; uniform vec4 ubc; varying vec2 vt; varying vec4 vc;\n"
+    "void main(){\n"
+    "  if (upost.w > 1.5) {\n"
+    "    vec2 hs = ubox.xy*0.5; vec2 q = abs(vt-hs) - hs + ubox.z;\n"
+    "    float d = length(max(q,0.0)) + min(max(q.x,q.y),0.0) - ubox.z;\n"
+    "    float a = clamp(0.5-d, 0.0, 1.0); float inner = clamp(0.5-(d+ubox.w), 0.0, 1.0);\n"
+    "    vec4 c = vc; if (ubox.w > 0.0) c = mix(ubc, vc, inner);\n"
+    "    gl_FragColor = vec4(c.rgb, c.a*a); }\n"
+    "  else gl_FragColor = texture2D(utex, vt)*vc; }\n";
+
 static GLuint compile(GLenum type, const char *pre, const char *src) {
     GLuint s = glCreateShader(type);
     const char *parts[2] = {pre, src};
@@ -101,6 +113,34 @@ static GLuint compile(GLenum type, const char *pre, const char *src) {
     return s;
 }
 static void *gp(const char *n) { return eglGetProcAddress(n); }
+static GLuint link_prog(const char *vpre, const char *fpre, const char *frag) {
+    GLuint vs = compile(GL_VERTEX_SHADER, vpre, VS), fs = compile(GL_FRAGMENT_SHADER, fpre, frag);
+    if (!vs || !fs) return 0;
+    GLuint p = glCreateProgram();
+    glAttachShader(p, vs); glAttachShader(p, fs);
+    glBindAttribLocation(p, 0, "ap"); glBindAttribLocation(p, 1, "at"); glBindAttribLocation(p, 2, "ac");
+    glLinkProgram(p);
+    GLint ok = 0; glGetProgramiv(p, GL_LINK_STATUS, &ok);
+    if (!ok) { LOG("link failed"); return 0; }
+    return p;
+}
+/* uniform locations of both programs; the u_* globals always hold those of the program in use */
+typedef struct { GLint scr, tex, post, post2, box, bc, fx[5]; } Locs;
+static Locs locs[2]; static int prog_is_fx;
+static void prog_locs(GLuint p, Locs *l) {
+    l->scr = glGetUniformLocation(p, "uscr"); l->tex = glGetUniformLocation(p, "utex"); l->post = glGetUniformLocation(p, "upost");
+    l->post2 = glGetUniformLocation(p, "upost2"); l->box = glGetUniformLocation(p, "ubox"); l->bc = glGetUniformLocation(p, "ubc");
+    l->fx[0] = glGetUniformLocation(p, "ufx0"); l->fx[1] = glGetUniformLocation(p, "ufx1"); l->fx[2] = glGetUniformLocation(p, "ufx2");
+    l->fx[3] = glGetUniformLocation(p, "ufx3"); l->fx[4] = glGetUniformLocation(p, "ufx4");
+}
+static void use_prog(int fx) {   /* 0 = UI shader, 1 = full-screen effects */
+    const Locs *l = &locs[fx];
+    u_scr = l->scr; u_tex = l->tex; u_post = l->post; u_post2 = l->post2; u_box = l->box; u_bc = l->bc;
+    u_fx0 = l->fx[0]; u_fx1 = l->fx[1]; u_fx2 = l->fx[2]; u_fx3 = l->fx[3]; u_fx4 = l->fx[4];
+    glUseProgram(fx ? prog_fx : prog); prog_is_fx = fx;
+    glUniform2f(u_scr, SW, SH); glUniform1i(u_tex, 0); glUniform4f(u_post, 1, 1, 1, 0);
+    if (fx) glUniform4f(u_post2, 1, 0, 0, 0);
+}
 static int gl_init(void) {
 #define LOADFN(ret, name, args) name = (ret(*) args)gp(#name); if (!name) { LOG("missing GL function %s", #name); return 0; }
     GL_FUNCS(LOADFN)
@@ -127,19 +167,11 @@ static int gl_init(void) {
         vpre = "#version 100\nprecision highp float;\n";
         fpre = "#version 100\nprecision highp float;\n";
     }
-    GLuint vs = compile(GL_VERTEX_SHADER, vpre, VS), fs = compile(GL_FRAGMENT_SHADER, fpre, FS);
-    if (!vs || !fs) return 0;
-    prog = glCreateProgram();
-    glAttachShader(prog, vs); glAttachShader(prog, fs);
-    glBindAttribLocation(prog, 0, "ap"); glBindAttribLocation(prog, 1, "at"); glBindAttribLocation(prog, 2, "ac");
-    glLinkProgram(prog);
-    GLint ok = 0; glGetProgramiv(prog, GL_LINK_STATUS, &ok);
-    if (!ok) { LOG("link failed"); return 0; }
-    u_scr = glGetUniformLocation(prog, "uscr"); u_tex = glGetUniformLocation(prog, "utex"); u_post = glGetUniformLocation(prog, "upost"); u_post2 = glGetUniformLocation(prog, "upost2");
-    u_box = glGetUniformLocation(prog, "ubox"); u_bc = glGetUniformLocation(prog, "ubc");
-    u_fx0 = glGetUniformLocation(prog, "ufx0"); u_fx1 = glGetUniformLocation(prog, "ufx1"); u_fx2 = glGetUniformLocation(prog, "ufx2"); u_fx3 = glGetUniformLocation(prog, "ufx3"); u_fx4 = glGetUniformLocation(prog, "ufx4");
-    glGenBuffers(1, &vbo);
-    if (glGenVertexArrays && glBindVertexArray && (gl_desktop || gl3)) glGenVertexArrays(1, &vao);
+    prog = link_prog(vpre, fpre, FS_UI); prog_fx = link_prog(vpre, fpre, FS);
+    if (!prog || !prog_fx) return 0;
+    prog_locs(prog, &locs[0]); prog_locs(prog_fx, &locs[1]);
+    glGenBuffers(1, &vbo); glGenBuffers(1, &hud_vbo);
+    if (glGenVertexArrays && glBindVertexArray && (gl_desktop || gl3)) { glGenVertexArrays(1, &vao); glGenVertexArrays(1, &hud_vao); }
 
     static unsigned char rgba[FONT_W * FONT_H * 4];
     for (int i = 0; i < FONT_W * FONT_H; i++) { rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = 255; rgba[i * 4 + 3] = font_atlas[i]; }
@@ -167,39 +199,62 @@ static int gl_init(void) {
     return 1;
 }
 
-static GLint s_prog, s_buf, s_vao, s_act, s_tex, s_samp, s_vp[4], s_sc[4], s_bsr, s_bdr, s_bsa, s_bda, s_ber, s_bea, s_dfb, s_rfb, s_rb;
+/* Every state read can make the game's render thread wait for the driver, so only what is really changed is read:
+ * the scissor box on frames that clip (state.c) and the read framebuffer on frames that copy the screen. */
+static GLint s_prog, s_buf, s_vao, s_act, s_tex, s_samp, s_vp[4], s_bsr, s_bdr, s_bsa, s_bda, s_ber, s_bea, s_dfb, s_rfb, s_rb;
 static GLboolean s_blend, s_depth, s_cull, s_scis, s_sten, s_cm[4];
+static int rd_saved, vao_ready;
+static void vtx_layout(void) {
+    glEnableVertexAttribArray(0); glEnableVertexAttribArray(1); glEnableVertexAttribArray(2);
+    glVertexAttribPointer(0, 2, GL_FLOAT, 0, sizeof(Vtx), (void *)0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, 0, sizeof(Vtx), (void *)8);
+    glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, 1, sizeof(Vtx), (void *)16);
+}
+/* call before reading the screen (glReadPixels, glCopyTexSubImage2D) */
+static void read_begin(void) {
+    if (rd_saved) return;
+    rd_saved = 1;
+    if (gl3) { glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &s_rfb); glBindFramebuffer(GL_READ_FRAMEBUFFER, 0); }
+    if (gl_desktop && glReadBuffer) { glGetIntegerv(GL_READ_BUFFER, &s_rb); glReadBuffer(GL_BACK); }
+}
 static void gl_begin(void) {
+    static int vw, vh;
     glGetIntegerv(GL_CURRENT_PROGRAM, &s_prog); glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &s_buf);
     if (vao) glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &s_vao);
-    glGetIntegerv(GL_ACTIVE_TEXTURE, &s_act); glActiveTexture(GL_TEXTURE0); glGetIntegerv(GL_TEXTURE_BINDING_2D, &s_tex);
-    if (gl3 && glBindSampler) { glGetIntegerv(GL_SAMPLER_BINDING, &s_samp); glBindSampler(0, 0); }
-    glGetIntegerv(GL_VIEWPORT, s_vp); glGetIntegerv(GL_SCISSOR_BOX, s_sc);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &s_act); if (s_act != GL_TEXTURE0) glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &s_tex);
+    if (gl3 && glBindSampler) { glGetIntegerv(GL_SAMPLER_BINDING, &s_samp); if (s_samp) glBindSampler(0, 0); }
+    glGetIntegerv(GL_VIEWPORT, s_vp);
     glGetIntegerv(GL_BLEND_SRC_RGB, &s_bsr); glGetIntegerv(GL_BLEND_DST_RGB, &s_bdr); glGetIntegerv(GL_BLEND_SRC_ALPHA, &s_bsa);
     glGetIntegerv(GL_BLEND_DST_ALPHA, &s_bda); glGetIntegerv(GL_BLEND_EQUATION_RGB, &s_ber); glGetIntegerv(GL_BLEND_EQUATION_ALPHA, &s_bea);
     s_blend = glIsEnabled(GL_BLEND); s_depth = glIsEnabled(GL_DEPTH_TEST); s_cull = glIsEnabled(GL_CULL_FACE);
     s_scis = glIsEnabled(GL_SCISSOR_TEST); s_sten = glIsEnabled(GL_STENCIL_TEST); glGetBooleanv(GL_COLOR_WRITEMASK, s_cm);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &s_dfb);
-    if (gl3) glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &s_rfb);
-    if (gl_desktop && glReadBuffer) glGetIntegerv(GL_READ_BUFFER, &s_rb);
+    sc_saved = rd_saved = 0;
+    /* the game changed its viewport: the window was probably resized */
+    if (s_vp[2] != vw || s_vp[3] != vh) { vw = s_vp[2]; vh = s_vp[3]; size_dirty = 1; }
 
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    if (gl_desktop && glReadBuffer) glReadBuffer(GL_BACK);
+    if (s_dfb || !gl3) glBindFramebuffer(gl3 ? GL_DRAW_FRAMEBUFFER : GL_FRAMEBUFFER, 0);
     glViewport(0, 0, (GLsizei)SW, (GLsizei)SH);
-    glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glDisable(GL_SCISSOR_TEST); glDisable(GL_STENCIL_TEST);
+    if (s_depth) glDisable(GL_DEPTH_TEST);
+    if (s_cull) glDisable(GL_CULL_FACE);
+    if (s_scis) glDisable(GL_SCISSOR_TEST);
+    if (s_sten) glDisable(GL_STENCIL_TEST);
     glColorMask(1, 1, 1, 1);
-    glEnable(GL_BLEND); glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+    if (!s_blend) glEnable(GL_BLEND);
+    glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-    glUseProgram(prog);
-    glUniform2f(u_scr, SW, SH); glUniform1i(u_tex, 0); glUniform4f(u_post, 1, 1, 1, 0);
-    if (vao) glBindVertexArray(vao);
-    glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glEnableVertexAttribArray(0); glEnableVertexAttribArray(1); glEnableVertexAttribArray(2);
-    glVertexAttribPointer(0, 2, GL_FLOAT, 0, sizeof(Vtx), (void *)0);
-    glVertexAttribPointer(1, 2, GL_FLOAT, 0, sizeof(Vtx), (void *)8);
-    glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, 1, sizeof(Vtx), (void *)16);
+    use_prog(0);
+    if (vao && !vao_ready) {   /* the vertex layout is kept in the VAOs, so it is set up once */
+        glBindVertexArray(hud_vao); glBindBuffer(GL_ARRAY_BUFFER, hud_vbo); vtx_layout();
+        glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo); vtx_layout();
+        vao_ready = 1;
+    } else {
+        if (vao) glBindVertexArray(vao);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        if (!vao) vtx_layout();
+    }
     glBindTexture(GL_TEXTURE_2D, tex_atlas); cur_tex = tex_atlas;
-    glUniform4f(u_post2, 1, 0, 0, 0);
     nv = 0; clip_on = 0; xf_s = 1; xf_dx = xf_dy = 0;
 }
 static void gl_end(void) {
@@ -208,25 +263,40 @@ static void gl_end(void) {
     if (vao) glBindVertexArray(s_vao);
     glBindBuffer(GL_ARRAY_BUFFER, s_buf); glUseProgram(s_prog);
     glBindTexture(GL_TEXTURE_2D, s_tex);
-    if (gl3 && glBindSampler) glBindSampler(0, s_samp);
-    glActiveTexture(s_act);
-    glViewport(s_vp[0], s_vp[1], s_vp[2], s_vp[3]); glScissor(s_sc[0], s_sc[1], s_sc[2], s_sc[3]);
+    if (gl3 && glBindSampler && s_samp) glBindSampler(0, s_samp);
+    if (s_act != GL_TEXTURE0) glActiveTexture(s_act);
+    glViewport(s_vp[0], s_vp[1], s_vp[2], s_vp[3]);
+    if (sc_saved) glScissor(s_sc[0], s_sc[1], s_sc[2], s_sc[3]);
+    if (sc_saved || s_scis) (s_scis ? glEnable : glDisable)(GL_SCISSOR_TEST);
     glBlendFuncSeparate(s_bsr, s_bdr, s_bsa, s_bda); glBlendEquationSeparate(s_ber, s_bea);
-    (s_blend ? glEnable : glDisable)(GL_BLEND); (s_depth ? glEnable : glDisable)(GL_DEPTH_TEST);
-    (s_cull ? glEnable : glDisable)(GL_CULL_FACE); (s_scis ? glEnable : glDisable)(GL_SCISSOR_TEST);
-    (s_sten ? glEnable : glDisable)(GL_STENCIL_TEST); glColorMask(s_cm[0], s_cm[1], s_cm[2], s_cm[3]);
-    if (gl3) { glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_dfb); glBindFramebuffer(GL_READ_FRAMEBUFFER, s_rfb); }
-    else glBindFramebuffer(GL_FRAMEBUFFER, s_dfb);
-    if (gl_desktop && glReadBuffer) glReadBuffer(s_rb);
+    if (!s_blend) glDisable(GL_BLEND);
+    if (s_depth) glEnable(GL_DEPTH_TEST);
+    if (s_cull) glEnable(GL_CULL_FACE);
+    if (s_sten) glEnable(GL_STENCIL_TEST);
+    glColorMask(s_cm[0], s_cm[1], s_cm[2], s_cm[3]);
+    if (rd_saved) {
+        if (gl_desktop && glReadBuffer) glReadBuffer(s_rb);
+        if (gl3) glBindFramebuffer(GL_READ_FRAMEBUFFER, s_rfb);
+    }
+    if (s_dfb || !gl3) glBindFramebuffer(gl3 ? GL_DRAW_FRAMEBUFFER : GL_FRAMEBUFFER, s_dfb);
 }
 static void flush(void) {
+    if (rec_on) {
+        if (nv > rec_first) {
+            if (nrec < MAXREC) { rec_cur.tex = cur_tex; rec_cur.first = rec_first; rec_cur.count = nv - rec_first; rec[nrec++] = rec_cur; }
+            else rec_full = 1;
+            rec_first = nv;
+        }
+        if (nv + 6 > MAXV) { rec_full = 1; nv = rec_first = 0; }   /* does not fit: the caller draws it uncached */
+        return;
+    }
     if (!nv) return;
     glBufferData(GL_ARRAY_BUFFER, nv * (GLsizeiptr)sizeof(Vtx), vb, GL_STREAM_DRAW);
     glDrawArrays(GL_TRIANGLES, 0, nv);
     nv = 0;
 }
 static void grab(GLuint tex, int *w, int *h) {
-    flush();
+    flush(); read_begin();
     glBindTexture(GL_TEXTURE_2D, tex); cur_tex = tex;
     if (*w != (int)SW || *h != (int)SH) {
         *w = (int)SW; *h = (int)SH;
@@ -237,7 +307,8 @@ static void grab(GLuint tex, int *w, int *h) {
     }
     glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, *w, *h);
 }
-static void use_atlas(void) { flush(); need_tex(tex_atlas); glUniform4f(u_post, 1, 1, 1, 0); glUniform4f(u_post2, 1, 0, 0, 0); }
+static void use_fx(void) { flush(); if (!prog_is_fx) use_prog(1); }
+static void use_atlas(void) { flush(); need_tex(tex_atlas); if (prog_is_fx) use_prog(0); else glUniform4f(u_post, 1, 1, 1, 0); }
 
 /* ================================================================ post processing */
 static float blur_amt;   /* motion blur strength after transitions / turn scaling */
@@ -245,7 +316,7 @@ static void post_process(void) {
     int zooming = zoom_cur > 1.004f;
     int bright = mods[M_BRIGHT].on, color = mods[M_COLOR].on;
     if (zooming || bright || color) {
-        flush();
+        use_fx();
         grab(tex_frame, &frame_w, &frame_h);
         float g = (bright ? SV(M_BRIGHT, 0) : 1) * (color ? SV(M_COLOR, 4) : 1);
         float sat = color ? SV(M_COLOR, 0) : 1, con = color ? SV(M_COLOR, 2) : 1;
@@ -291,7 +362,7 @@ static void post_process(void) {
 /* two-pass gaussian blur of whatever is on screen, faded in by a (used behind the menu) */
 static void blur_background(float radius, float a) {
     if (a <= 0.01f) return;
-    flush();
+    use_fx();
     for (int pass = 0; pass < 2; pass++) {
         grab(tex_frame, &frame_w, &frame_h);
         glUniform4f(u_post, 1, 1, 1, 3);
@@ -340,6 +411,9 @@ static void sample_stats(void) {
         if (read_file(path, buf, 64)) gpu_pct = parse_f(buf);
     }
     bat_pct = -1;
+#ifdef EMBER_ANDROID
+    and_battery(&bat_pct, &bat_chg);
+#endif
     for (int b = 0; b < 3 && bat_pct < 0; b++) {
         char path[80]; snprintf(path, sizeof path, "/sys/class/power_supply/BAT%d/capacity", b);
         if (read_file(path, buf, 64)) {

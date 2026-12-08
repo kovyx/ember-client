@@ -13,6 +13,7 @@ static char eprof[16][48]; static int neprof, eprof_active;
 static int ember_installed;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 
+#ifndef _WIN32
 static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
 static int is_dir(const char *p) { struct stat st; return stat(p, &st) == 0 && S_ISDIR(st.st_mode); }
 static int which(const char *exe) {
@@ -31,6 +32,7 @@ static void mkdirs(const char *p) {
     for (char *c = b + 1; *c; c++) if (*c == '/') { *c = 0; mkdir(b, 0755); *c = '/'; }
     mkdir(b, 0755);
 }
+#endif
 static int ver_cmp(const char *a, const char *b) {   /* numeric compare of dotted versions */
     while (*a || *b) {
         long x = strtol(a, (char **)&a, 10), y = strtol(b, (char **)&b, 10);
@@ -65,6 +67,25 @@ static int ember_theme_color(int prof, const char *key, col_t *out) {
     while (fgets(buf, sizeof buf, f)) if (!strncmp(buf, want, strlen(want))) { *out = parse_hex(buf + strlen(want)); ok = 1; break; }
     fclose(f); return ok;
 }
+static int json_str(const char *js, const char *key, char *out, int cap) {
+    char k[64]; snprintf(k, sizeof k, "\"%s\"", key);
+    const char *p = strstr(js, k); if (!p) return 0;
+    p += strlen(k); while (*p == ' ' || *p == ':') p++;
+    if (*p != '"') return 0;
+    p++; int o = 0;
+    while (*p && *p != '"' && o < cap - 1) {
+        if (*p == '\\' && p[1]) { p++;
+            char c = *p == 'n' ? '\n' : *p == 't' ? ' ' : *p == 'r' ? 0 : *p == 'u' ? '?' : *p;
+            if (*p == 'u') p += 4;
+            if (c) out[o++] = c; p++; continue; }
+        out[o++] = *p++;
+    }
+    out[o] = 0; return 1;
+}
+#ifdef _WIN32
+#include "account.c"
+#include "game_win.c"
+#else
 static void detect_game(void) {
     const char *h = getenv("HOME"); snprintf(home, sizeof home, "%s", h ? h : "/tmp");
     char fp[512], np[512]; const char *xdg = getenv("XDG_DATA_HOME");
@@ -123,6 +144,7 @@ static void *sizes_thread(void *u) {
 enum { G_IDLE, G_STARTING, G_RUNNING };
 static pid_t game_pid; static int game_state; static double game_t0; static char log_path[600];
 static int game_exit_code, launch_dry_run; static int game_just_exited;
+#endif
 static void set_ember_profile(int idx) {
     char p[700], buf[8192]; snprintf(p, sizeof p, "%s/ember/index.cfg", data_dir);
     int n = read_file(p, buf, sizeof buf); if (n <= 0) return;
@@ -136,6 +158,7 @@ static void set_ember_profile(int idx) {
     char tmp[720]; snprintf(tmp, sizeof tmp, "%s.tmp", p);
     FILE *f = fopen(tmp, "w"); if (!f) return; fputs(out, f); fclose(f); rename(tmp, p);
 }
+#ifndef _WIN32
 static int launch_game(int vi, int eprofile, int win_w, int win_h) {
     if (vi < 0 || vi >= nversions || game_state != G_IDLE) return 0;
     if (eprofile >= 0 && eprofile < neprof) set_ember_profile(eprofile);
@@ -183,29 +206,20 @@ static void open_official_launcher(void) {
     else { char *argv[] = {"mcpelauncher-ui-qt", 0}; spawn_detached(argv); }
 }
 
+#endif
+
 /* ---- GitHub: latest release (news + update check) and Ember install/update/uninstall */
 enum { NET_IDLE, NET_LOADING, NET_OK, NET_FAIL };
 static int net_state; static char rel_tag[32], rel_name[128], rel_date[32]; static char rel_body[6000];
-static int json_str(const char *js, const char *key, char *out, int cap) {
-    char k[64]; snprintf(k, sizeof k, "\"%s\"", key);
-    const char *p = strstr(js, k); if (!p) return 0;
-    p += strlen(k); while (*p == ' ' || *p == ':') p++;
-    if (*p != '"') return 0;
-    p++; int o = 0;
-    while (*p && *p != '"' && o < cap - 1) {
-        if (*p == '\\' && p[1]) { p++;
-            char c = *p == 'n' ? '\n' : *p == 't' ? ' ' : *p == 'r' ? 0 : *p == 'u' ? '?' : *p;
-            if (*p == 'u') p += 4;
-            if (c) out[o++] = c; p++; continue; }
-        out[o++] = *p++;
-    }
-    out[o] = 0; return 1;
-}
 static void *release_thread(void *u) {
     (void)u;
-    FILE *f = popen("curl -fsSL -m 15 -H 'Accept: application/vnd.github+json' https://api.github.com/repos/" REPO "/releases/latest 2>/dev/null", "r");
     static char js[65536]; int n = 0;
+#ifdef _WIN32
+    if (w_http("GET", "https://api.github.com/repos/" REPO "/releases/latest", "Accept: application/vnd.github+json\r\n", 0, js, sizeof js) == 200) n = (int)strlen(js);
+#else
+    FILE *f = popen("curl -fsSL -m 15 -H 'Accept: application/vnd.github+json' https://api.github.com/repos/" REPO "/releases/latest 2>/dev/null", "r");
     if (f) { int r; while ((r = (int)fread(js + n, 1, sizeof js - 1 - n, f)) > 0) n += r; pclose(f); }
+#endif
     js[n] = 0;
     pthread_mutex_lock(&mu);
     if (n > 0 && json_str(js, "tag_name", rel_tag, sizeof rel_tag)) {
@@ -225,6 +239,11 @@ static int job_state, job_kind; static char job_msg[200]; static double job_t;
 static void *job_thread(void *u) {
     int uninstall = (int)(intptr_t)u;
     char ver[32]; pthread_mutex_lock(&mu); snprintf(ver, sizeof ver, "%s", rel_tag[0] ? rel_tag + (rel_tag[0] == 'v') : EMBER_VERSION); pthread_mutex_unlock(&mu);
+#ifdef _WIN32                                            /* the new setup replaces this launcher and starts it again */
+    char setup[700]; snprintf(setup, sizeof setup, "%s/EmberSetup.exe", plat_data_dir());
+    int r = !uninstall && w_download("https://github.com/" REPO "/releases/latest/download/EmberSetup.exe", setup) && w_run(setup, "--update") ? 0 : 1;
+#define JOB_LOG "The update could not be downloaded"
+#else
     char cmd[1600];
     snprintf(cmd, sizeof cmd, "set -e; T=$(mktemp -d); cd \"$T\"; "
              "curl -fsSL -m 180 https://github.com/" REPO "/releases/latest/download/ember-client-%s-linux-x86_64.tar.gz | tar xz; "
@@ -232,9 +251,11 @@ static void *job_thread(void *u) {
     char dir[600]; snprintf(dir, sizeof dir, "%s/.cache/ember-launcher", home); mkdirs(dir);
     char full[2400]; snprintf(full, sizeof full, "sh -c '%s' > '%s/install.log' 2>&1", cmd, dir);
     int r = system(full);
+#define JOB_LOG "Failed, see ~/.cache/ember-launcher/install.log"
+#endif
     pthread_mutex_lock(&mu);
     job_state = r == 0 ? JOB_OK : JOB_FAIL;
-    snprintf(job_msg, sizeof job_msg, r == 0 ? (uninstall ? "Ember was uninstalled" : "Ember %s is installed") : "Failed, see ~/.cache/ember-launcher/install.log", ver);
+    snprintf(job_msg, sizeof job_msg, r == 0 ? (uninstall ? "Ember was uninstalled" : "Ember %s is installed") : JOB_LOG, ver);
     pthread_mutex_unlock(&mu);
     return 0;
 }

@@ -27,6 +27,8 @@ static float cpu_pct = -1, gpu_pct = -1, ram_mb = -1, bat_pct = -1; static int b
 static long long cpu_prev_total, cpu_prev_idle;
 static float cps_hist[50]; static int cps_hpos; static double cps_hist_t;
 static double overlay_ms; static float overlay_avg;
+static int hud_dirty = 1, size_dirty = 1;   /* rebuild the cached HUD / ask for the window size again */
+static int dev_pause;   /* test mode: skip all Ember work (dev command "pause 1") */
 static int hud_hidden_f1, effects_reduced;
 
 /* ---------------------------------------------------------------- notifications */
@@ -61,15 +63,21 @@ static int in_rect(float x, float y, float w, float h) {
     if (clip_on && (mx < clip_x || my < clip_y || mx >= clip_x + clip_w || my >= clip_y + clip_h)) return 0;
     return mx >= x && my >= y && mx < x + w && my < y + h;
 }
+static GLint s_sc[4]; static int sc_saved;   /* the game's scissor box, read only on frames that clip something */
+static void scissor(GLint x, GLint y, GLsizei w, GLsizei h) {
+    if (!sc_saved) { glGetIntegerv(GL_SCISSOR_BOX, s_sc); sc_saved = 1; }
+    glEnable(GL_SCISSOR_TEST); glScissor(x, y, w, h);
+}
 static void set_clip(float x, float y, float w, float h) {
     flush();
     clip_on = 1; clip_x = x; clip_y = y; clip_w = w; clip_h = h;
     /* scissor in screen space: apply the animation transform */
     float sx = xf_cx + (x - xf_cx) * xf_s + xf_dx, sy = xf_cy + (y - xf_cy) * xf_s + xf_dy;
-    glEnable(GL_SCISSOR_TEST);
-    glScissor((GLint)sx, (GLint)(SH - (sy + h * xf_s)), (GLsizei)maxf(0, w * xf_s), (GLsizei)maxf(0, h * xf_s));
+    GLint cy = (GLint)(SH - (sy + h * xf_s)), cw = (GLint)maxf(0, w * xf_s), ch = (GLint)maxf(0, h * xf_s);
+    if (rec_on) { rec_cur.clip = 1; rec_cur.sc[0] = (GLint)sx; rec_cur.sc[1] = cy; rec_cur.sc[2] = cw; rec_cur.sc[3] = ch; return; }
+    scissor((GLint)sx, cy, cw, ch);
 }
-static void no_clip(void) { flush(); clip_on = 0; glDisable(GL_SCISSOR_TEST); }
+static void no_clip(void) { flush(); clip_on = 0; if (rec_on) { rec_cur.clip = 0; return; } glDisable(GL_SCISSOR_TEST); }
 
 /* ---------------------------------------------------------------- HUD editor history */
 typedef struct { float x[M_COUNT], y[M_COUNT], sc[M_COUNT]; unsigned char on[M_COUNT], lock[M_COUNT]; int z[M_COUNT]; } Snap;

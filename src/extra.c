@@ -157,7 +157,15 @@ static void sample_net(void) {
     if (net_t > 0 && t > net_t && rx >= net_rx && tx >= net_tx) { net_down = (float)((rx - net_rx) / (t - net_t)); net_up = (float)((tx - net_tx) / (t - net_t)); }
     net_rx = (double)rx; net_tx = (double)tx; net_t = t; wifi_q = -1;
     return;
+#elif defined(EMBER_ANDROID)
+    long long arx, atx;
+    double at;
+    if (!and_net_bytes(&arx, &atx, &at) || at == net_t) return;
+    if (net_t > 0 && at > net_t && arx >= net_rx && atx >= net_tx) { net_down = (float)((arx - net_rx) / (at - net_t)); net_up = (float)((atx - net_tx) / (at - net_t)); }
+    net_rx = (double)arx; net_tx = (double)atx; net_t = at; wifi_q = -1;
+    return;
 #endif
+#ifndef _WIN32
     static char buf[4096];
     if (!read_file("/proc/net/dev", buf, sizeof buf)) return;
     long long rx = 0, tx = 0;
@@ -192,6 +200,7 @@ static void sample_net(void) {
             wifi_dbm = parse_f(c); wifi_q = clampf(ql / 70.f * 100, 0, 100);
         }
     }
+#endif
 }
 static int name_is(const char *n, const char *const *list, int k) { for (int i = 0; i < k; i++) if (s_eq(n, list[i])) return 1; return 0; }
 static void hw_scan(void) {
@@ -214,11 +223,13 @@ static void sample_temps(void) {
 #ifdef _WIN32
     temp_cpu = temp_gpu = -1000; return;   /* Windows only exposes temperatures to admin WMI queries */
 #endif
+#ifndef _WIN32
     if (!hw_scanned) hw_scan();
     char b[32];
     temp_cpu = -1000; temp_gpu = -1000;
     if (hw_cpu[0] && read_file(hw_cpu, b, sizeof b)) temp_cpu = parse_f(b) / 1000;
     if (hw_gpu[0] && read_file(hw_gpu, b, sizeof b)) temp_gpu = parse_f(b) / 1000;
+#endif
 }
 static void sample_sysinfo(void) {
 #ifdef _WIN32
@@ -226,12 +237,16 @@ static void sample_sysinfo(void) {
     si_uptime = plat_uptime();
     return;
 #endif
+#ifndef _WIN32
     static char buf[4096]; char b[128];
     if (!si_read) {
         if (read_file("/proc/cpuinfo", buf, sizeof buf)) {
             const char *m = s_find(buf, "model name");
             if (m) { m = s_find(m, ":"); if (m) { m++; while (*m == ' ') m++; int i = 0; while (m[i] && m[i] != '\n' && i < 79) { si_cpu[i] = m[i]; i++; } si_cpu[i] = 0; } }
         }
+#ifdef EMBER_ANDROID
+        if (!si_cpu[0]) and_soc_name(si_cpu, sizeof si_cpu);
+#endif
         read_line("/sys/devices/system/cpu/present", b, sizeof b);
         const char *d = s_find(b, "-"); si_threads = d ? (int)parse_f(d + 1) + 1 : 1;
         read_line("/proc/sys/kernel/osrelease", si_kernel, sizeof si_kernel);
@@ -239,6 +254,7 @@ static void sample_sysinfo(void) {
     }
     if (read_file("/proc/uptime", b, sizeof b)) si_uptime = parse_f(b);
     if (read_file("/proc/loadavg", b, sizeof b)) { const char *p = b; for (int i = 0; i < 3; i++) { si_load[i] = parse_f(p); while (*p && *p != ' ') p++; while (*p == ' ') p++; } }
+#endif
 }
 static void sample_proc(void) {
 #ifdef _WIN32
@@ -251,6 +267,7 @@ static void sample_proc(void) {
     proc_mem = plat_proc_mem_mb(); proc_threads = plat_proc_threads();
     return;
 #endif
+#ifndef _WIN32
     static char buf[2048];
     if (read_file("/proc/self/stat", buf, sizeof buf)) {
         const char *p = buf, *r = 0;
@@ -267,6 +284,7 @@ static void sample_proc(void) {
         }
     }
     if (read_file("/proc/self/status", buf, sizeof buf)) { const char *r = s_find(buf, "VmRSS:"); if (r) { r += 6; proc_mem = (float)parse_ll(&r) / 1024.f; } }
+#endif
 }
 
 /* ---------------------------------------------------------------- screenshot (PNG written with stored deflate blocks) */
@@ -300,7 +318,7 @@ static void take_screenshot(void) {
         snprintf(path, sizeof path, "%s/%s", dir, name); f = fopen(path, "wb");
     }
     if (!f) { notify(NT_ERROR, "Screenshot failed: could not write the file"); return; }
-    flush();
+    flush(); read_begin();
     static unsigned char px[8192 * 4], row[5 + 1 + 8192 * 3];
     static const unsigned char sig[8] = {0x89, 'P', 'N', 'G', 13, 10, 26, 10};
     fwrite(sig, 1, 8, f);
@@ -519,7 +537,7 @@ static void hud_keyhist(void) {
 static void hud_mouse(void) {
     char l[4][112]; int n = 0;
     char a[32];
-    if (SB(M_MOUSE, 0)) { fmt_big(a, sizeof a, ms_speed); snprintf(l[n++], 112, "Mouse %s/s", a); }
+    if (SB(M_MOUSE, 0)) { fmt_big(a, sizeof a, ms_speed); snprintf(l[n++], 112, MOUSE_WORD " %s/s", a); }
     if (SB(M_MOUSE, 1)) { fmt_big(a, sizeof a, in_dist - ms_dist_base); snprintf(l[n++], 112, "Distance %s", a); }
     if (SB(M_MOUSE, 2)) snprintf(l[n++], 112, "Scrolls %d", in_scroll - ms_scroll_base);
     if (SB(M_MOUSE, 3)) { fmt_big(a, sizeof a, ms_peak); snprintf(l[n++], 112, "Peak %s/s", a); }
@@ -674,6 +692,24 @@ static void hud_proc(void) {
     if (!n) snprintf(l[n++], 112, "Process");
     hud_lines_c(M_PROC, l, 0, n);
 }
+/* peak / low / average of the smoothed FPS value, sampled on each 0.5 s update */
+static void hud_fpsrec(void) {
+    static double seen_t; static float rec_hi, rec_lo = 1e9f, rec_sum; static int rec_n;
+    if (fps_t != seen_t) {
+        seen_t = fps_t;
+        if (fps_val > 0) {
+            if (fps_val > rec_hi) rec_hi = fps_val;
+            if (fps_val < rec_lo) rec_lo = fps_val;
+            rec_sum += fps_val; rec_n++;
+        }
+    }
+    char l[3][112]; int n = 0;
+    if (SB(M_FPSREC, 0)) snprintf(l[n++], 112, "Peak %d fps", (int)(rec_hi + 0.5f));
+    if (SB(M_FPSREC, 1)) snprintf(l[n++], 112, "Low %d fps", (int)((rec_lo < 1e8f ? rec_lo : 0) + 0.5f));
+    if (SB(M_FPSREC, 2)) snprintf(l[n++], 112, "Avg %d fps", rec_n ? (int)(rec_sum / rec_n + 0.5f) : 0);
+    if (!n) snprintf(l[n++], 112, "FPS Records");
+    hud_lines_c(M_FPSREC, l, 0, n);
+}
 static void extra_draw_hud(int m) {
     switch (m) {
     case M_STOPWATCH: hud_stopwatch(); break;
@@ -694,6 +730,7 @@ static void extra_draw_hud(int m) {
     case M_TEMP: hud_temp(); break;
     case M_SYSINFO: hud_sysinfo(); break;
     case M_PROC: hud_proc(); break;
+    case M_FPSREC: hud_fpsrec(); break;
     }
 }
 
@@ -739,7 +776,7 @@ static void extra_render(void) {
     int night = night_active();
     int any = mods[M_SHARPEN].on || mods[M_CHROMA].on || mods[M_PIXEL].on || mods[M_GRAIN].on || mods[M_CRT].on || mods[M_CBLIND].on || night || mods[M_SFILTER].on || mods[M_DEEPFRY].on || mods[M_HORROR].on;
     if (any) {
-        flush();
+        use_fx();
         grab(tex_frame, &frame_w, &frame_h);
         glUniform4f(u_post, 1, 1, 1, 4);
         glUniform4f(u_box, 1 / SW, 1 / SH, 0, 0);

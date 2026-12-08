@@ -12,7 +12,9 @@
 
 #define EMBER_VERSION "2.0"
 
-#if defined(EMBER_LAUNCHER)
+#if defined(EMBER_LAUNCHER) && defined(_WIN32)
+#include "../launcher/plat_win.h"
+#elif defined(EMBER_LAUNCHER)
 #include "../launcher/plat.h"   /* Ember Launcher: a normal Linux program with the real libc */
 #elif defined(_WIN32)
 #include "win/plat_win.h"
@@ -64,6 +66,21 @@ extern void game_window_add_mouse_scroll_callback(void *, void *, _Bool (*)(void
 extern void game_window_add_window_creation_callback(void *, void (*)(void *));
 extern void game_window_add_swap_buffers_callback(void *, void (*)(void *, EGLDisplay, EGLSurface));
 
+#endif
+
+#ifdef EMBER_ANDROID
+#define TOUCH_UI 1.4f                 /* phone screens are small: HUD, editor and notifications are drawn larger */
+#define MOUSE_WORD "Swipe"
+static char and_dir[400];             /* where LeviLauncher lets Ember keep its files */
+static int and_battery(float *pct, int *charging);
+static int and_net_bytes(long long *rx, long long *tx, double *t);
+static volatile int and_kb, and_ms;   /* a real keyboard / mouse is connected */
+#define KEYS_UI and_kb                /* show key settings and the Keybinds page */
+static void and_soc_name(char *out, int cap);
+#else
+#define TOUCH_UI 1.0f
+#define MOUSE_WORD "Mouse"
+#define KEYS_UI 1
 #endif
 
 /* ================================================================ small helpers */
@@ -260,7 +277,7 @@ static void (*glBindSampler)(GLuint, GLuint);
 static void (*glReadBuffer)(GLenum);
 
 static int gl_ok, gl_failed, gl_desktop, gl3;
-static GLuint prog, vbo, vao, tex_atlas, tex_frame, tex_prev;
+static GLuint prog, prog_fx, vbo, vao, hud_vbo, hud_vao, tex_atlas, tex_frame, tex_prev;
 static GLint u_scr, u_tex, u_post, u_post2, u_box, u_bc, u_fx0, u_fx1, u_fx2, u_fx3, u_fx4;
 static int frame_w, frame_h, prev_w, prev_h, prev_valid;
 static char gl_renderer[96], gl_version[96];
@@ -280,6 +297,10 @@ static uint32_t pack(col_t c) {
     return (a << 24) | ((c & 255) << 16) | (c & 0xFF00) | ((c >> 16) & 255);
 }
 static void flush(void);
+/* HUD cache: while rec_on, flush() stores a draw command instead of drawing (see hud_cached in hud.c) */
+typedef struct { GLuint tex; int first, count, box_on, clip; float box[4], bc[4]; GLint sc[4]; } RecCmd;
+#define MAXREC 512
+static RecCmd rec[MAXREC], rec_cur; static int nrec, rec_on, rec_first, rec_full;
 /* global transform used by the menu open/close animations: scale about (xf_cx, xf_cy), then offset */
 static float xf_s = 1, xf_cx, xf_cy, xf_dx, xf_dy;
 static float italic_k;   /* synthetic italic shear, only set while drawing glyphs */
@@ -353,6 +374,14 @@ static void box_sdf(float x, float y, float w, float h, float r, float bw, col_t
     if (w <= 0 || h <= 0) return;
     SHAPE(); flush();
     float a = ((border >> 24) & 255) / 255.f * g_alpha;
+    if (rec_on) {
+        float rad = r; RecCmd *rc = &rec_cur; rc->box_on = 1;
+        rc->box[0] = w; rc->box[1] = h; rc->box[2] = minf(rad, minf(w, h) * 0.5f); rc->box[3] = bw;
+        rc->bc[0] = ((border >> 16) & 255) / 255.f; rc->bc[1] = ((border >> 8) & 255) / 255.f; rc->bc[2] = (border & 255) / 255.f; rc->bc[3] = a;
+        quad(x, y, x + w, y + h, 0, 0, w, h, fill);
+        flush(); rc->box_on = 0;
+        return;
+    }
     glUniform4f(u_post, 0, 0, 0, 2);
     glUniform4f(u_box, w, h, minf(r, minf(w, h) * 0.5f), bw);
     glUniform4f(u_bc, ((border >> 16) & 255) / 255.f, ((border >> 8) & 255) / 255.f, (border & 255) / 255.f, a);

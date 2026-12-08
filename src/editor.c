@@ -48,6 +48,7 @@ static void icon_lock(float cx, float cy, float s, int on, col_t c) {
     rrect(cx - 5 * s, cy - 1 * s, 10 * s, 7 * s, 2 * s, c);
     ring(cx + (on ? 0 : 3 * s), cy - 2.5f * s, 3.2f * s, 1.4f * s, c);
 }
+static float editor_scale(void) { return clampf(SH / 900.f, 0.7f, 2) * TOUCH_UI; }
 static void draw_ed_panel(float s) {
     float pw = 320 * s, ph = minf(SH - 120 * s, 560 * s);
     /* sit on the side away from the selected element */
@@ -125,7 +126,7 @@ static void draw_ed_panel(float s) {
     scroll_region(&ed_scroll, &ed_scroll_t, content, cx, cy, cw - 6 * s, ch, over);
 }
 static void draw_editor(void) {
-    float s = clampf(SH / 900.f, 0.7f, 2);
+    float s = editor_scale();
     ui_compute(); ui.s = s; ui.rowh = 40 * s; ui.tog = s * SV(M_GUI, U_TOGGLE); ui.sliderh = 4 * s;
     float e = ease(t_edit), sa = g_alpha; g_alpha = e;
     rect(0, 0, SW, SH, alpha(0xFF000000, SV(M_HUDG, H_DIM)));
@@ -139,7 +140,11 @@ static void draw_editor(void) {
         for (int i = 0; i < nguide_y; i++) rect(0, guide_y[i] - 0.5f, SW, 1.5f, alpha(ACC, 0.9f));
     }
     /* toolbar */
+#ifdef EMBER_ANDROID
+    const char *hint = "Drag to move - drag the corner to resize - hold for properties";
+#else
     const char *hint = "Drag to move - scroll or drag the corner to resize - arrows nudge - right-click for properties";
+#endif
     float ts = 11.5f * s, bh = 40 * s;
     static const char *const labels[] = {"Undo", "Redo", "Panel", "Done"};
     float bws = 0; for (int i = 0; i < 4; i++) bws += button_w(labels[i], 0.88f) + 6 * s;

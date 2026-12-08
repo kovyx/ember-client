@@ -48,7 +48,9 @@ static void settings_default(Settings *s) {
 }
 static char cfg_path[600];
 static void settings_save(void) {
+#ifndef _WIN32
     char dir[600]; snprintf(dir, sizeof dir, "%s/.config/ember-launcher", home); mkdirs(dir);
+#endif
     char tmp[620]; snprintf(tmp, sizeof tmp, "%s.tmp", cfg_path);
     FILE *f = fopen(tmp, "w"); if (!f) return;
     Settings *s = &cfg;
@@ -62,7 +64,11 @@ static void settings_save(void) {
     fclose(f); rename(tmp, cfg_path);
 }
 static void settings_load(void) {
+#ifdef _WIN32
+    snprintf(cfg_path, sizeof cfg_path, "%s/launcher.cfg", plat_data_dir());
+#else
     snprintf(cfg_path, sizeof cfg_path, "%s/.config/ember-launcher/launcher.cfg", home);
+#endif
     settings_default(&cfg);
     FILE *f = fopen(cfg_path, "r"); if (!f) return;
     char b[256]; Settings *s = &cfg;
@@ -145,8 +151,13 @@ static void sparks_draw(float px, float py) {
 }
 
 /* ---- pages */
+#ifdef _WIN32
+#define PAGE2 "Minecraft"
+#else
+#define PAGE2 "Versions"
+#endif
 enum { P_HOME, P_VERSIONS, P_EMBER, P_CUSTOM, P_SETTINGS, P_ABOUT, NPAGE };
-static const char *const page_names[NPAGE] = {"Play", "Versions", "Ember", "Customize", "Settings", "About"};
+static const char *const page_names[NPAGE] = {"Play", PAGE2, "Ember", "Customize", "Settings", "About"};
 static const int page_icons[NPAGE] = {IC_HOME, IC_CUBE, IC_FLAME, IC_BRUSH, IC_GEAR, IC_INFO};
 static int page = P_HOME, prev_page = -1; static float trans = 1;
 static int confirm_uninstall; static int vsel; static int running = 1;
@@ -188,9 +199,23 @@ static float row(float x, float y, float w, float h, const char *label, const ch
     return x + w - 18;
 }
 
+#ifdef _WIN32
+#include "pages_win.c"
+#else
+#define NO_GAME_LABEL "LAUNCHER NOT FOUND"
+#define UNINSTALL_DO start_job(1)
+#define UNINSTALL_TEXT "This removes the client and puts back every game and launcher setting Ember changed. Your Ember profiles stay unless you delete the ember folder."
+#define NO_GAME_HINT "Install the Minecraft Bedrock Launcher first"
+#define GAME_KIND (inst_kind == INST_FLATPAK ? "Flatpak launcher, your own copy" : "Native launcher, your own copy")
+#define HOME_LINE "Minecraft Bedrock on Linux  \xB7  63 modules  \xB7  click GUI"
+#endif
+
 /* ---- Play */
 static void play_button(float x, float y, float w, float h) {
     int vi = sel_version(), can = vi >= 0 && game_state == G_IDLE && inst_kind != INST_NONE;
+#ifdef _WIN32
+    int install = inst_kind == INST_NONE && game_state == G_IDLE; can |= install;
+#endif
     uint32_t u = hid("play", 0);
     int hv = hover(x, y, w, h) && can;
     float th = anim_to(u, hv ? 1 : 0), tp = anim_to(u + 1, hv && mdown ? 1 : 0), ts = anim_to(u + 2, game_state != G_IDLE ? 1 : 0);
@@ -202,7 +227,7 @@ static void play_button(float x, float y, float w, float h) {
     if (game_state == G_RUNNING) { c1 = lerpc(c1, 0xFF1FBF6A, ts); c2 = lerpc(c2, 0xFF5BE39A, ts); }
     rrect(bx, by, bw, bh, r, c1);
     SHAPE(); grad_h(bx + r, by, bw - 2 * r, bh, alpha(c1, 0), alpha(c2, 0.75f));
-    rrect(bx + bw - 2 * r, by, 2 * r, bh, r, alpha(c2, 0.75f));
+    clip_push(bx + bw - r, by - 1, r + 1, bh + 2); rrect(bx + bw - 2 * r, by, 2 * r, bh, r, alpha(c2, 0.75f)); clip_pop();   /* only the rounded end */
     /* shimmer sweep */
     if (can && fx_k() > 0) {
         float sp = now_t * 0.45f; sp -= (float)(long)sp; float sx = bx - 80 + (bw + 160) * ease(sp * 1.6f);
@@ -211,7 +236,7 @@ static void play_button(float x, float y, float w, float h) {
         clip_pop();
     }
     rrect(bx, by, bw, bh, r, alpha(0xFFFFFFFF, 0.08f * th));
-    const char *label = inst_kind == INST_NONE ? "LAUNCHER NOT FOUND" : vi < 0 ? "NO VERSION" : game_state == G_STARTING ? "STARTING" : game_state == G_RUNNING ? "PLAYING" : "PLAY";
+    const char *label = inst_kind == INST_NONE ? NO_GAME_LABEL : vi < 0 ? "NO VERSION" : game_state == G_STARTING ? "STARTING" : game_state == G_RUNNING ? "PLAYING" : "PLAY";
     float fs = 22 * k, lw = tw_(label, fs, W_BLACK), ic = 22 * k;
     if (game_state == G_STARTING) {
         float a0 = now_t * 6; arc(cx - lw / 2 - 6, cy, ic * 0.42f, 3, a0, a0 + 4.2f, 0xFFFFFFFF);
@@ -219,9 +244,13 @@ static void play_button(float x, float y, float w, float h) {
     } else if (game_state == G_RUNNING) {
         circle(cx - lw / 2 - 8, cy, 5 + 1.5f * pulse, 0xFFFFFFFF); tx(cx - lw / 2 + 8, cy - fs * 0.62f, label, fs, W_BLACK, 0xFFFFFFFF);
     } else {
-        if (can) icon(IC_PLAY, cx - lw / 2 - 6, cy, ic, 0xFFFFFFFF);
+        if (can) icon(inst_kind == INST_NONE ? IC_DOWN : IC_PLAY, cx - lw / 2 - 6, cy, ic, 0xFFFFFFFF);
         tx(cx - lw / 2 + (can ? 14 : 0), cy - fs * 0.62f, label, fs, W_BLACK, can ? 0xFFFFFFFF : T.sub);
     }
+#ifdef _WIN32
+    if (hv && mpress && install) { install_minecraft(); return; }
+    if (hv && mpress && wgame.too_old) { toast("Update Minecraft in Microsoft Store first (1.21.120 or newer)", 0xFFFFB020, IC_INFO); open_store(); return; }
+#endif
     if (hv && mpress && can) {
         int wh = cfg.win_size;
         if (launch_game(vi, cfg.eprofile, size_wh[wh][0], size_wh[wh][1])) {
@@ -266,16 +295,20 @@ static void page_home(float x, float y, float w, float h) {
     tx(x, ty, g, 16, W_SEMI, T.sub);
     tx_grad(x - 3, ty + 26, "EMBER", 78, W_BLACK, T.text, lerpc(T.text, T.acc2, 0.35f));
     tx_grad(x - 2, ty + 106, "CLIENT", 40, W_BLACK, T.acc, T.acc2);
-    tx(x, ty + 160, "Minecraft Bedrock on Linux  \xB7  63 modules  \xB7  click GUI", 14.5f, W_MED, T.sub);
+    tx(x, ty + 160, HOME_LINE, 14.5f, W_MED, T.sub);
     /* play row */
     float py = ty + 200;
     play_button(x, py, 250, 64);
+#ifdef _WIN32
+    float dx = x + 274 - 186;
+#else
     const char *vnames[32]; for (int i = 0; i < nversions; i++) vnames[i] = versions[i].name;
     static int vs = -99, vl = -99;
     if (dd_sync(&vs, &vl, vi) && vs >= 0 && vs < nversions) { snprintf(cfg.version, sizeof cfg.version, "%s", versions[vs].name); touch(); }
     float dx = x + 274;
     tx(dx, py - 2, "VERSION", 11, W_BOLD, T.sub);
     dropdown("home_ver", dx, py + 16, 170, 44, vnames, nversions, &vs);
+#endif
     static const char *pn[17]; static int ps = -99, pl = -99;
     pn[0] = "Last used"; for (int i = 0; i < neprof; i++) pn[i + 1] = eprof[i];
     if (dd_sync(&ps, &pl, cfg.eprofile + 1)) { cfg.eprofile = ps - 1; touch(); }
@@ -284,9 +317,9 @@ static void page_home(float x, float y, float w, float h) {
     /* info cards */
     float cy = y + h - 150, cw = (w - 32) / 3, ch = 132;
     char l1[96], l2[160];
-    if (inst_kind == INST_NONE) { snprintf(l1, sizeof l1, "Not found"); snprintf(l2, sizeof l2, "Install the Minecraft Bedrock Launcher first"); }
+    if (inst_kind == INST_NONE) { snprintf(l1, sizeof l1, "Not found"); snprintf(l2, sizeof l2, "%s", NO_GAME_HINT); }
     else { snprintf(l1, sizeof l1, "%s", vi >= 0 ? versions[vi].name : "No version");
-        snprintf(l2, sizeof l2, "%s, your own copy", inst_kind == INST_FLATPAK ? "Flatpak launcher" : "Native launcher"); }
+        snprintf(l2, sizeof l2, "%s", GAME_KIND); }
     info_card("ic_mc", x, cy, cw, ch, IC_CUBE, "MINECRAFT", l1, l2, vi >= 0 ? 0xFF3DD68C : 0xFFE5484D, P_VERSIONS);
     int upd = update_available();
     snprintf(l1, sizeof l1, ember_installed ? "Ember %s" : "Not installed", cfg.ember_ver[0] ? cfg.ember_ver : EMBER_VERSION);
@@ -305,6 +338,7 @@ static void page_home(float x, float y, float w, float h) {
 }
 
 /* ---- Versions */
+#ifndef _WIN32
 static void page_versions(float x, float y, float w, float h) {
     page_header(x, y, "Versions", "Minecraft versions you already own and installed with the Minecraft Bedrock Launcher.");
     float top = y + 84;
@@ -341,6 +375,7 @@ static void page_versions(float x, float y, float w, float h) {
     scroll_end(x - 10, top, w + 20, h - (top - y), iy + 130 - top);
     (void)vsel;
 }
+#endif
 
 /* ---- Ember */
 static void page_ember(float x, float y, float w, float h) {
@@ -365,9 +400,12 @@ static void page_ember(float x, float y, float w, float h) {
         float a0 = now_t * 5; arc(bx - 30, cy + ch / 2, 14, 3, a0, a0 + 4, T.acc);
     } else {
         const char *lab = !ember_installed ? "Install" : upd ? "Update" : "Reinstall";
+#ifdef _WIN32
+        if (!upd) { if (button("em_repair", bx - 170, cy + 30, 170, 42, "Repair", ember_installed ? B_SECONDARY : B_PRIMARY, IC_REFRESH)) repair_ember(); } else
+#endif
         if (button("em_install", bx - 170, cy + 30, 170, 42, lab, ember_installed && !upd ? B_SECONDARY : B_PRIMARY, IC_DOWN)) start_job(0);
         if (ember_installed && button("em_uninst", bx - 170, cy + 82, 170, 38, "Uninstall", B_DANGER, IC_TRASH)) confirm_uninstall = 1;
-        if (button("em_folder", bx - 360, cy + 82, 176, 38, "Open folder", B_GHOST, IC_FOLDER)) { char p[700]; snprintf(p, sizeof p, "%s/ember", data_dir); open_path(p); }
+        if (button("em_folder", bx - 360, cy + 82, 176, 38, "Open folder", B_GHOST, IC_FOLDER)) { char p[700]; snprintf(p, sizeof p, "%s/ember", data_dir); if (exists(p)) open_path(p); }
         if (button("em_check", bx - 360, cy + 30, 176, 42, "Check updates", B_GHOST, IC_REFRESH)) fetch_release();
     }
     /* profiles */
@@ -558,6 +596,7 @@ static void page_custom(float x, float y, float w, float h) {
 }
 
 /* ---- Settings */
+#ifndef _WIN32
 static void page_settings(float x, float y, float w, float h) {
     page_header(x, y, "Settings", "How the launcher starts Minecraft.");
     float top = y + 84, H = h - (top - y);
@@ -595,6 +634,7 @@ static void page_settings(float x, float y, float w, float h) {
     yy += rh + 30;
     scroll_end(x - 10, top, w + 20, H, yy - top);
 }
+#endif
 
 /* ---- About */
 static void page_about(float x, float y, float w, float h) {
@@ -610,8 +650,13 @@ static void page_about(float x, float y, float w, float h) {
     if (button("ab_bug", bx + 2 * (bw + 12), by, bw, 44, "Report a bug", B_SECONDARY, IC_INFO)) open_path("https://github.com/" REPO "/issues/new");
     float ty = by + 84, tw = minf(w, 680);
     tx_wrap(cx - tw / 2, ty, tw,
+#ifdef _WIN32
+            "Ember Launcher starts the Minecraft for Windows you own and loads the Ember client into it. Minecraft itself only ever comes "
+            "from Microsoft Store. You sign in on Microsoft's own page, so Ember never sees your password, and no sign-in tokens are saved.",
+#else
             "Ember Launcher starts the Minecraft Bedrock you already own through the Minecraft Bedrock Launcher, with the Ember client loaded. "
             "It never downloads, buys or shares Minecraft, and your Google sign-in stays with the official launcher.",
+#endif
             14, W_MED, T.sub, 1.55f, 4);
     tx_wrap(cx - tw / 2, ty + 100, tw, "Free and open source under the MIT license. Inter font by Rasmus Andersson (SIL OFL). stb_truetype by Sean Barrett. "
             "Not affiliated with Mojang or Microsoft. Minecraft is a trademark of Mojang Studios.", 12.5f, W_MED, T.dim, 1.55f, 4);
@@ -682,10 +727,10 @@ static void confirm_dialog(void) {
     box_sdf(x, y, w, h, ui_round + 2, 1, T.card, T.border);
     icon(IC_TRASH, x + 40, y + 46, 22, 0xFFFF8F92);
     tx(x + 68, y + 32, "Uninstall Ember?", 20, W_BOLD, T.text);
-    tx_wrap(x + 30, y + 78, w - 60, "This removes the client and puts back every game and launcher setting Ember changed. Your Ember profiles stay unless you delete the ember folder.", 13.5f, W_MED, T.sub, 1.45f, 3);
+    tx_wrap(x + 30, y + 78, w - 60, UNINSTALL_TEXT, 13.5f, W_MED, T.sub, 1.45f, 3);
     int in = ui_input; ui_input = confirm_uninstall;
     if (button("md_cancel", x + w - 300, y + h - 58, 130, 40, "Cancel", B_SECONDARY, -1) || key_esc) confirm_uninstall = 0;
-    if (button("md_ok", x + w - 160, y + h - 58, 130, 40, "Uninstall", B_DANGER, -1)) { confirm_uninstall = 0; start_job(1); }
+    if (button("md_ok", x + w - 160, y + h - 58, 130, 40, "Uninstall", B_DANGER, -1)) { confirm_uninstall = 0; UNINSTALL_DO; }
     ui_input = in;
     reset_xf(); g_alpha = 1;
 }
@@ -734,7 +779,11 @@ static int splash_draw(void) {
 
 /* ================================================================ frame */
 static void frame(void) {
+#ifdef _WIN32
+    S = cfg.ui_scale * w_dpi();
+#else
     S = cfg.ui_scale * (SH > 1300 ? 1.25f : 1);
+#endif
     LW = SW / S; LH = SH / S;
     anim_style = cfg.anim_style; anim_speed = cfg.anim_speed; ui_round = cfg.roundness; hover_fx = cfg.hover_fx; press_fx = cfg.press_fx;
     theme_ease(0);
@@ -749,6 +798,9 @@ static void frame(void) {
     if (cfg.bg_style == 5) rect(0, 0, LW, LH, T.bg);
     else { set_xf(1.04f, LW / 2, LH / 2, px * 0.6f, py * 0.6f); background_shader(bgt, cfg.bg_style, cfg.bg_intensity, T.bg, T.acc, T.acc2); reset_xf(); }
     sparks_update(); sparks_draw(px * 2, py * 2);
+#ifdef _WIN32
+    if (setup_mode) { ui_input = 1; setup_page(); toasts_draw(); flush(); return; }
+#endif
     /* sidebar + page */
     float sw = 76 + (232 - 76) * anim_id("compact_w", 0, cfg.compact ? 0 : 1);
     ui_input = page_input;

@@ -1,8 +1,13 @@
 /* ================================================================ widgets */
 typedef struct { float s, W, H, X, Y, SBW, pad, r, bt, cardw, cardh, gap, searchh, tog, sliderh, btnh, rowh, sideh, scrollw; } UI;
 static UI ui;
+#ifdef EMBER_ANDROID
+#define WHEEL_EDITS 0   /* swiping over a slider scrolls the page, it must not change the value */
+#else
+#define WHEEL_EDITS 1
+#endif
 static void ui_compute(void) {
-    float s = SV(M_APPEAR, A_MENUSCALE) * minf(1.25f, minf(SW / 880.f, SH / 580.f));
+    float s = SV(M_APPEAR, A_MENUSCALE) * minf(1.25f * TOUCH_UI * TOUCH_UI, minf(SW / 880.f, SH / 580.f));
     if (s < 0.45f) s = 0.45f;
     ui.s = s;
     ui.W = minf(SV(M_GUI, U_W) * s, SW - 20); ui.H = minf(SV(M_GUI, U_H) * s, SH - 40);
@@ -108,7 +113,7 @@ static void num_box(float x, float y, float w, float h, const char *label, float
     if (num_editing(v)) snprintf(b, sizeof b, "%s_", num_buf); else snprintf(b, sizeof b, "%g", (double)roundf_(*v * shown_mul));
     text_ns(x + w - 6 * s - text_w(b, 12 * s), tcy(y, h, 12 * s), b, 12 * s, C_TEXT);
     if (hov && mpress) num_begin(v, mn, mx_, -1, 0, shown_mul);
-    if (hov && wheel != 0 && !num_editing(v)) { *v = clampf(*v + (wheel > 0 ? step : -step), mn, mx_); wheel = 0; mark_dirty(); }
+    if (hov && WHEEL_EDITS && wheel != 0 && !num_editing(v)) { *v = clampf(*v + (wheel > 0 ? step : -step), mn, mx_); wheel = 0; mark_dirty(); }
 }
 
 /* ---------------------------------------------------------------- popups */
@@ -377,7 +382,7 @@ static float setting_row(int m, int i, Setting *st, float x, float yy, float w, 
         float f = (st->v - st->mn) / (st->mx - st->mn);
         int thov = in_rect(tx - 8 * s, cy - 11 * s, tw + 16 * s, 22 * s);
         if (thov && mpress) dragging_slider = st;
-        if (thov && wheel != 0 && !dragging_slider) { st->v = clampf(st->v + (wheel > 0 ? st->step : -st->step), st->mn, st->mx); wheel = 0; touch(m, i); }
+        if (thov && WHEEL_EDITS && wheel != 0 && !dragging_slider) { st->v = clampf(st->v + (wheel > 0 ? st->step : -st->step), st->mn, st->mx); wheel = 0; touch(m, i); }
         if (dragging_slider == st) {
             if (!mdown) dragging_slider = 0;
             float v = st->mn + clampf((mx - tx) / tw, 0, 1) * (st->mx - st->mn);

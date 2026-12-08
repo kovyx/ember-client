@@ -70,7 +70,7 @@ static const char *const bar_ratios[] = {"2.39:1 (cinema)", "2:1", "1.85:1", "21
 static const char *const grid_types[] = {"Rule of thirds", "Center cross", "Grid"};
 
 enum { M_GENERAL, M_APPEAR, M_THEME, M_GUI, M_HUDG, M_FONTS, M_ANIM, M_EFFECTS, M_NOTIF, M_ACCESS, M_PERF, M_ADV,
-       M_WATERMARK, M_MODLIST, M_FPS, M_CPS, M_KEYS, M_CLOCK, M_SESSION, M_STATS, M_GRAPH, M_BATTERY, M_TEXT, M_TEXT2, M_TEXT3,
+       M_WATERMARK, M_MODLIST, M_FPS, M_CPS, M_KEYS, M_CLOCK, M_SESSION, M_STATS, M_GRAPH, M_FPSREC, M_BATTERY, M_TEXT, M_TEXT2, M_TEXT3,
        M_TEXT4, M_INFO, M_CROSS, M_ZOOM, M_BRIGHT, M_COLOR, M_BLUR, M_VIGNETTE,
        M_STOPWATCH, M_TIMER, M_POMO, M_KEYHIST, M_MOUSE, M_APM, M_AFK, M_CLICKS, M_GOAL, M_COUNTDOWN, M_CALENDAR, M_NOTE, M_MVIS, M_TICKER,
        M_NET, M_TEMP, M_SYSINFO, M_PROC,
@@ -296,6 +296,9 @@ static Module mods[M_COUNT] = {
     [M_GRAPH] = MOD("framegraph", "Frame Graph", "Frame time graph", CAT_SYS, 1, 1, 0, 0.008f, 0.42f,
         S_SLIDER("Width", 170, 80, 400, 5, "", 0), S_SLIDER("Height", 46, 20, 140, 2, "", 0), S_SLIDER("Samples", 120, 40, 240, 10, "", "How many frames are shown"),
         S_BOOL("Show numbers", 1, 0), S_BOOL("Filled", 1, 0), S_BOOL("60 FPS line", 1, "Reference line at 16.7 ms"), TOGGLE),
+    [M_FPSREC] = MOD("fpsrecords", "FPS Records", "Peak, low and average FPS", CAT_HUD, 1, 1, 0, 0.008f, 0.345f,
+        S_BOOL("Show peak", 1, "Highest recorded FPS"), S_BOOL("Show low", 1, "Lowest recorded FPS"),
+        S_BOOL("Show average", 0, "Average recorded FPS"), TOGGLE),
     [M_BATTERY] = MOD("battery", "Battery", "Laptop battery level", CAT_SYS, 1, 1, 0, 1, 1,
         S_BOOL("Show charging", 1, 0), S_BOOL("Battery icon", 1, 0), S_SLIDER("Low battery level", 20, 5, 50, 5, "p", "Below this the icon turns red"), TOGGLE),
     [M_TEXT] = TEXTMOD("customtext", "Custom Text", 0.5f, 0.012f, 0),
@@ -588,7 +591,17 @@ static int setting_changed(const Setting *s) {
     if (s->type == ST_TEXT || s->type == ST_FONT) return !s_eq(s->str, s->strdef);
     return absf(s->v - s->def) > 1e-4f;
 }
+#ifdef EMBER_ANDROID
+/* modules that are on but hidden because their keyboard or mouse is not connected: still saved as on */
+static unsigned char and_stash[M_COUNT];
+#define SAVED_ON(m) (mods[m].on || and_stash[m])
+#else
+#define SAVED_ON(m) (mods[m].on)
+#endif
 static void module_defaults(Module *md) {
+#ifdef EMBER_ANDROID
+    and_stash[md - mods] = 0;
+#endif
     md->on = md->def_on; md->x = md->dx; md->y = md->dy; md->lock = 0; md->z = (int)(md - mods);
     for (int i = 0; i < md->ns; i++) setting_reset(&md->s[i]);
 }

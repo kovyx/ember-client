@@ -247,8 +247,8 @@ static void bench_frame(void) {
         double avg = bench_sum / bench_frames, sd = bench_sq / bench_frames - avg * avg; sd = sd > 0 ? __builtin_sqrt(sd) : 0;
         int hitch = 0; for (int i = 0; i < bench_nft; i++) if (bench_ft[i] > avg * 2) hitch++;
         float w = 0; for (int i = 0; i < 8; i++) w += bench_worst[i];
-        LOG("bench: %.1f fps, frame %.2f ms, spread %.2f ms, jitter %.2f ms, hitches %d, worst-8 %.1f ms, smooth %s",
-            1000 / avg, avg, sd, bench_jit / (bench_frames - 1), hitch, w / 8, mods[M_SMOOTH].on ? "on" : "off");
+        LOG("bench: %.1f fps, frame %.2f ms, spread %.2f ms, jitter %.2f ms, hitches %d, worst-8 %.1f ms, smooth %s, ember %.3f ms/frame%s",
+            1000 / avg, avg, sd, bench_jit / (bench_frames - 1), hitch, w / 8, mods[M_SMOOTH].on ? "on" : "off", overlay_avg, dev_pause ? " (paused)" : "");
         bench_end = 0;
     }
 }

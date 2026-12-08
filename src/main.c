@@ -36,6 +36,12 @@ static char key_char(int k, int shift) {
     if (k >= 0x60 && k <= 0x69) return (char)('0' + k - 0x60);
     return 0;
 }
+#ifdef EMBER_ANDROID
+#include "android/touch.c"
+#endif
+#ifdef _WIN32
+#include "win/client_ui.c"
+#endif
 static int profile_switch_key(int k) {
     for (int p = 0; p < nprof; p++) if ((int)prof_keys[p].v == k) { switch_profile(p); return 1; }
     if (k == SI(M_GENERAL, G_NEXTKEY)) { switch_profile((active_prof + 1) % nprof); return 1; }
@@ -45,7 +51,14 @@ static int profile_switch_key(int k) {
 static void process_input(void) {
     mpress = mrelease = rpress = 0; wheel = 0; nkp = nkr = 0; enter_pressed = 0;
     Ev e;
+#ifdef EMBER_ANDROID
+    touch_frame_begin();
+    /* a press has to be drawn where it happened before the finger moves on */
+    while (!mpress && !rpress && pop_ev(&e)) {
+#else
     while (pop_ev(&e)) {
+#endif
+        if (e.type != EV_MOVE_REL && e.type != EV_MOVE_ABS) hud_dirty = 1;   /* keystrokes and CPS react at once */
         switch (e.type) {
         case EV_TOGGLE_GUI:
             if (eyedrop) { eyedrop = 0; break; }
@@ -61,6 +74,12 @@ static void process_input(void) {
             if (!cursor_virtual && e.b == 0 && !locked()) { mx = e.x; my = e.y; }
             break;
         case EV_SCROLL: wheel += e.y; break;
+#ifdef EMBER_ANDROID
+        case EV_TOUCH: touch_event(e.a, e.b, e.x, e.y, e.t); break;
+#endif
+#if defined(EMBER_ANDROID) || defined(_WIN32)   /* text arrives as characters, so every keyboard layout works */
+        case EV_CHAR: if (edit_buf) { int n = s_len(edit_buf); if (n < edit_cap - 1) { edit_buf[n] = (char)e.a; edit_buf[n + 1] = 0; if (edit_buf == search) scroll_t = 0; } } break;
+#endif
         case EV_ZOOMSCROLL: zoom_extra = clampf(zoom_extra * (e.y > 0 ? 1.15f : 1 / 1.15f), 0.25f, 4); break;
         case EV_CLICK: {
             int b = e.a - 1;
@@ -83,6 +102,9 @@ static void process_input(void) {
             break;
         }
     }
+#ifdef EMBER_ANDROID
+    touch_frame_end();
+#endif
     if (!(gui_open || edit_mode || eyedrop)) mdown = rdown = 0;
     int shift = keydown[16] || keydown[16 | 256], ctrl = keydown[17] || keydown[17 | 256];
     if (num_target && edit_buf != num_buf) num_commit();
@@ -101,7 +123,9 @@ static void process_input(void) {
                 else if (k == 13) { enter_pressed = 1; if (edit_buf == num_buf) { num_commit(); edit_buf = 0; enter_pressed = 0; } }
                 else if (k == 8) { if (n) edit_buf[n - 1] = 0; }
                 else if (ctrl && k == 'A') edit_buf[0] = 0;
+#ifndef _WIN32
                 else { char c = key_char(k, shift); if (c && n < edit_cap - 1) { edit_buf[n] = c; edit_buf[n + 1] = 0; if (edit_buf == search) scroll_t = 0; } }
+#endif
                 key_presses[i] = 0;
                 continue;
             }
@@ -166,7 +190,15 @@ static void update(void) {
     int anim = SB(M_ANIM, AN_HUD) && !reduced_motion();
     for (int m = 0; m < M_COUNT; m++) mods[m].t_list = anim ? approach(mods[m].t_list, mods[m].on, dt, 10) : mods[m].on;
     int zk = SI(M_ZOOM, 0);
-    int zooming = mods[M_ZOOM].on && zk > 0 && zk < 512 && keydown[zk] && !a_gui && locked();
+    int zoom_key = zk > 0 && zk < 512 && keydown[zk];
+#ifdef _WIN32
+    win_modules();
+#endif
+#ifdef EMBER_ANDROID
+    zoom_key |= and_zoom;
+    and_modules();
+#endif
+    int zooming = mods[M_ZOOM].on && zoom_key && !a_gui && locked();
     float tgt = zooming ? clampf(SV(M_ZOOM, 1) * zoom_extra, 1.2f, 40) : 1;
     zoom_cur = SB(M_ZOOM, 2) ? approach(zoom_cur, tgt, dt, SV(M_ZOOM, 3)) : tgt;
     if (absf(zoom_cur - tgt) < 0.002f) zoom_cur = tgt;
@@ -245,7 +277,7 @@ static void draw_cursor(void) {
         }
 }
 static void draw_toasts(void) {
-    float s = clampf(SH / 900.f, 0.7f, 2), dur = SV(M_NOTIF, N_DUR);
+    float s = clampf(SH / 900.f, 0.7f, 2) * TOUCH_UI, dur = SV(M_NOTIF, N_DUR);
     int pos = SI(M_NOTIF, N_POS), anim = reduced_motion() ? 1 : SI(M_NOTIF, N_ANIM);
     int top = pos == 2 || pos == 3 || pos == 4, right = pos == 0 || pos == 2, center = pos == 4 || pos == 5;
     float y = top ? 20 * s : SH - 20 * s;
@@ -296,7 +328,7 @@ static int dev_on; static double dev_t; static char dev_shot[300]; static int de
 static void dev_dump(const char *path) {
     static unsigned char px[1920 * 1200 * 4], row[1920 * 3];
     int w = (int)SW, h = (int)SH; if (w > 1920 || h > 1200) return;
-    flush();
+    flush(); read_begin();
     glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px);
     FILE *f = fopen(path, "wb"); if (!f) return;
     char hd[64]; snprintf(hd, sizeof hd, "P6\n%d %d\n255\n", w, h); fputs(hd, f);
@@ -319,34 +351,52 @@ static void dev_poll(void) {
         else if (s_starts(line, "rclick")) { mx = x; my = y; push_ev(EV_BTN, 2, 0, x, y); push_ev(EV_BTN, 2, 1, x, y); }
         else if (s_starts(line, "scroll")) push_ev(EV_SCROLL, 0, 0, 0, x);
         else if (s_starts(line, "key")) { push_ev(EV_KEY, (int)x, 0, 0, 0); push_ev(EV_KEY, (int)x, 2, 0, 0); }
-        else if (s_starts(line, "type")) for (const char *c = a; *c; c++) { int k = *c >= 'a' && *c <= 'z' ? *c - 32 : *c; push_ev(EV_KEY, k, 0, 0, 0); }
+        else if (s_starts(line, "type")) for (const char *c = a; *c; c++) {
+#ifdef _WIN32
+            push_ev(EV_CHAR, *c, 0, 0, 0);
+#else
+            int k = *c >= 'a' && *c <= 'z' ? *c - 32 : *c; push_ev(EV_KEY, k, 0, 0, 0);
+#endif
+        }
         else if (s_starts(line, "shot")) { s_cpy(dev_shot, a, sizeof dev_shot); dev_shot_frames = 12; }
         else if (s_starts(line, "on ") || s_starts(line, "off ")) { int on = line[1] == 'n'; for (int m = 0; m < M_COUNT; m++) if (s_eq(mods[m].id, a)) set_on(m, on); }
+        else if (s_starts(line, "set ")) { /* set <module> <setting name, spaces as _> <value> */
+            char id[48], nm[48]; float v = 0; const char *q = a, *sp;
+            sp = s_find(q, " "); if (!sp) continue; s_cpy(id, q, (int)(sp - q) + 1 < 48 ? (int)(sp - q) + 1 : 48); q = sp + 1;
+            sp = s_find(q, " "); if (!sp) continue; s_cpy(nm, q, (int)(sp - q) + 1 < 48 ? (int)(sp - q) + 1 : 48); v = parse_f(sp + 1);
+            for (char *c = nm; *c; c++) if (*c == '_') *c = ' ';
+            for (int m = 0; m < M_COUNT; m++) if (s_eq(mods[m].id, id))
+                for (int i = 0; i < mods[m].ns; i++) if (s_eq(mods[m].s[i].name, nm)) mods[m].s[i].v = v;
+        }
         else if (s_starts(line, "bench")) bench_begin(x > 0 ? x : 10);
+        else if (s_starts(line, "pause")) { dev_pause = x > 0; overlay_avg = 0; }
         else if (s_starts(line, "alloff")) { for (int m = M_FIRSTMOD; m < M_COUNT; m++) if (mods[m].cat == CAT_RENDER) set_on(m, 0); }
     }
     fclose(f); remove(p);
 }
 static int fonts_ready;
-static void on_swap(void *u, EGLDisplay d, EGLSurface s) {
-    (void)u;
-    if (gl_failed) return;
-    if (!gl_ok) { if (!gl_init()) { gl_failed = 1; LOG("GL init failed, overlay disabled"); return; } gl_ok = 1; }
-    if (!fonts_ready) { fonts_init(); fonts_ready = 1; }
-    int w = 0, h = 0;
-    eglQuerySurface(d, s, EGL_WIDTH, &w); eglQuerySurface(d, s, EGL_HEIGHT, &h);
-    if (w <= 0 || h <= 0) return;
-    SW = (float)w; SH = (float)h;
-    double t0 = now_s();
-    t_now = t0; dt = clampf((float)(t_now - t_last), 0, 0.1f); t_last = t_now;
-    dev_poll();
-    apply_test_open();
-    process_input();
-    update();
-    opt_frame(d);
-    opt_update();
-    packs_update();
-    bench_frame();
+#ifdef _WIN32
+static void win_intro(void);
+static int win_intro_on(void);
+#endif
+/* is there anything to draw this frame? If not, Ember does not touch OpenGL at all */
+static int overlay_needed(void) {
+#ifdef EMBER_ANDROID
+    if (ab_vis[AB_MENU] || ab_vis[AB_ZOOM] || ab_vis[AB_SHOT]) return 1;
+#endif
+#ifdef _WIN32
+    if (win_intro_on()) return 1;
+#endif
+    if (gui_open || gui_t > 0.001f || edit_mode || t_edit > 0.01f || eyedrop || shot_req || dev_shot_frames || ntoast) return 1;
+    if (t_now - banner_t < 4.6 || t_now - flash_t < 0.4 || zoom_cur > 1.004f || bars_t > 0.002f || blur_amt > 0.01f) return 1;
+    for (int m = M_FIRSTMOD; m < M_COUNT; m++) {
+        const Module *md = &mods[m];
+        if (md->hud) { if (!hud_hidden_f1 && (md->on || md->t_vis > 0.01f)) return 1; }
+        else if (md->on && md->cat == CAT_RENDER && m != M_ZOOM && m != M_CLEARWATER && m != M_HURTCOL) return 1;
+    }
+    return 0;
+}
+static void draw_overlay(void) {
     gl_begin();
     post_process();
     extra_render();
@@ -356,10 +406,11 @@ static void on_swap(void *u, EGLDisplay d, EGLSurface s) {
     if (mods[M_CROSS].on && !a_gui) draw_crosshair();
     float hud_fade = hud_hidden_f1 ? 0 : 1;
     if (SB(M_HUDG, H_HIDEMENU) && menu) hud_fade *= 1 - gui_t;
-    if (hud_fade > 0.01f || edit_mode) draw_hud(edit_mode ? 1 : hud_fade);
+    if (menu || edit_mode || t_edit > 0.01f) { hud_dirty = 1; if (hud_fade > 0.01f || edit_mode) draw_hud(edit_mode ? 1 : hud_fade); }
+    else if (hud_fade > 0.01f) draw_hud_cached();
     if (shot_req) take_screenshot();
     if (eyedrop) {
-        flush();
+        flush(); read_begin();
         unsigned char px[4] = {0, 0, 0, 0};
         glReadPixels((GLint)mx, (GLint)(SH - 1 - my), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
         eyedrop_col = 0xFF000000 | ((col_t)px[0] << 16) | ((col_t)px[1] << 8) | px[2];
@@ -376,9 +427,44 @@ static void on_swap(void *u, EGLDisplay d, EGLSurface s) {
     }
     draw_alert_layer();
     draw_toasts();
+#ifdef _WIN32
+    win_intro();
+#endif
+#ifdef EMBER_ANDROID
+    draw_touch_buttons();
+    if (eyedrop) draw_cursor();
+#else
     if ((gui_open || edit_mode || eyedrop) && (cursor_virtual || locked())) draw_cursor();
+#endif
     if (dev_shot_frames && --dev_shot_frames == 0) dev_dump(dev_shot);
     gl_end();
+}
+static void on_swap(void *u, EGLDisplay d, EGLSurface s) {
+    (void)u;
+    if (gl_failed) return;
+    if (!gl_ok) { if (!gl_init()) { gl_failed = 1; LOG("GL init failed, overlay disabled"); return; } gl_ok = 1; }
+    if (!fonts_ready) { fonts_init(); fonts_ready = 1; }
+    int w = 0, h = 0;
+    double t0 = now_s();
+    /* asking for the window size waits for an answer from the X server, so it is not done every frame: twice a
+     * second, or soon after the game's viewport changes */
+    static double size_t_; static int have_size;
+    if (!dev_pause && (!have_size || t0 - size_t_ > (size_dirty ? 0.1 : 0.5))) {
+        eglQuerySurface(d, s, EGL_WIDTH, &w); eglQuerySurface(d, s, EGL_HEIGHT, &h);
+        if (w <= 0 || h <= 0) return;
+        SW = (float)w; SH = (float)h; have_size = 1; size_dirty = 0; size_t_ = t0;
+    }
+    t_now = t0; dt = clampf((float)(t_now - t_last), 0, 0.1f); t_last = t_now;
+    dev_poll();
+    if (dev_pause) { t_now = now_s(); bench_frame(); return; }   /* test mode: Ember does nothing, to compare with stock */
+    apply_test_open();
+    process_input();
+    update();
+    opt_frame(d);
+    opt_update();
+    packs_update();
+    bench_frame();
+    if (overlay_needed()) draw_overlay(); else prev_valid = 0;
     overlay_ms = (now_s() - t0) * 1000;
     overlay_avg = overlay_avg * 0.95f + (float)overlay_ms * 0.05f;
     if (mods[M_SMOOTH].on) smooth_pace(); else fps_limit();
@@ -388,7 +474,16 @@ static void on_swap(void *u, EGLDisplay d, EGLSurface s) {
 __attribute__((visibility("default"))) void mod_preinit(void) {}
 __attribute__((visibility("default"))) void mod_init(void) {
     modules_init();
+#ifdef EMBER_ANDROID
+    and_defaults();
+#endif
+#ifdef _WIN32
+    win_defaults();
+#endif
     cfg_init();
+#ifdef EMBER_ANDROID
+    ab_load(); and_modules();
+#endif
     opt_init();
     packs_init();    /* before the game loads its resource packs */      /* before the game reads options.txt and creates its GL context */
     t_start = t_last = fps_t = fps_shown_t = now_s();

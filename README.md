@@ -8,6 +8,7 @@
 
 <p align="center">
 <a href="https://github.com/kovyx/ember-client/releases/latest/download/ember-client-2.0-linux-x86_64.zip"><b>Download for Linux (.zip)</b></a> ·
+<a href="#windows-beta">Windows (beta)</a> ·
 <a href="https://kovyx.github.io/ember-client/">Website</a> ·
 <a href="#install">Install guide</a> ·
 <a href="#build-from-source">Build from source</a>
@@ -54,6 +55,20 @@ cd "$(mktemp -d)" && curl -fsSL https://github.com/kovyx/ember-client/releases/l
 Then open **Ember Launcher** from your application menu. You need the [Minecraft Bedrock Launcher](https://mcpelauncher.readthedocs.io/) with a Minecraft version downloaded once. To remove it, run the same command with `uninstall.sh` instead of `install.sh`.
 
 Build it yourself: `sh launcher/build.sh` (only needs gcc; X11 and EGL are loaded at runtime).
+
+## Windows (beta)
+
+**[Download EmberSetup.exe](https://github.com/kovyx/ember-client/releases/download/windows-beta-1/EmberSetup.exe)** for Windows 10 or 11 (64-bit) and Minecraft for Windows 1.21.120 or newer. It contains the client and Ember Launcher.
+
+**This is an early test version.** It has only been tested under Wine with a stand-in for the game, not with the real Minecraft, so it may not load or may crash. Try it in a single-player world first and [report problems](https://github.com/kovyx/ember-client/issues).
+
+1. Install Minecraft from the Microsoft Store and start it once. You need to own it.
+2. Run `EmberSetup.exe`. It isn't signed, so Windows or an antivirus may warn about it.
+3. Press **Play** in Ember Launcher, then **Right Shift** in game.
+
+Not in the beta yet: Microsoft sign-in in the launcher, and 6 modules that only work on Linux. Uninstall it in Windows Settings under Apps. Building and tests: [windows/README.md](windows/README.md).
+
+SHA-256: `53bce2e90580fc7c0396a3dee0d87c5b21b1e8fbc73eacd592825e9a876d4a0d`
 
 ## Install
 **You need:** Linux on x86_64, and the [Minecraft Bedrock Launcher](https://mcpelauncher.readthedocs.io/)

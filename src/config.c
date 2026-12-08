@@ -65,7 +65,7 @@ static void write_cfg(FILE *f) {
     fputs("# Ember Client profile v2\n", f);
     for (int m = 0; m < M_COUNT; m++) {
         Module *md = &mods[m];
-        snprintf(line, sizeof line, "%s.on=%d\n%s.z=%d\n", md->id, md->on, md->id, md->z); fputs(line, f);
+        snprintf(line, sizeof line, "%s.on=%d\n%s.z=%d\n", md->id, SAVED_ON(m), md->id, md->z); fputs(line, f);
         if (md->hud) { snprintf(line, sizeof line, "%s.x=%.4f\n%s.y=%.4f\n%s.lock=%d\n", md->id, md->x, md->id, md->y, md->id, md->lock); fputs(line, f); }
         for (int i = 0; i < md->ns; i++) {
             Setting *s = &md->s[i];
@@ -293,6 +293,9 @@ static void cfg_init(void) {
 #ifdef _WIN32
     s_cpy(base_dir, plat_data_dir(), sizeof base_dir);
     s_cpy(prof_dir, base_dir, sizeof prof_dir);          /* %APPDATA%/Ember */
+#elif defined(EMBER_ANDROID)
+    s_cpy(base_dir, and_dir, sizeof base_dir);           /* <package folder>/data */
+    snprintf(prof_dir, sizeof prof_dir, "%s/ember", base_dir);
 #else
     const char *d = getenv("XDG_DATA_HOME");
     if (d && *d) snprintf(base_dir, sizeof base_dir, "%s/mcpelauncher", d);
@@ -398,7 +401,7 @@ static int export_json(const char *path, const char *name, int layout_only) {
         if (layout_only && !md->hud) continue;
         if (!firstm) fputs(",\n", f);
         firstm = 0;
-        fputs("    ", f); json_str(f, md->id); snprintf(b, sizeof b, ": {\n      \"enabled\": %s,\n      \"z\": %d,\n", md->on ? "true" : "false", md->z); fputs(b, f);
+        fputs("    ", f); json_str(f, md->id); snprintf(b, sizeof b, ": {\n      \"enabled\": %s,\n      \"z\": %d,\n", SAVED_ON(m) ? "true" : "false", md->z); fputs(b, f);
         if (md->hud) { snprintf(b, sizeof b, "      \"x\": %.4f,\n      \"y\": %.4f,\n      \"lock\": %s,\n", md->x, md->y, md->lock ? "true" : "false"); fputs(b, f); }
         fputs("      \"settings\": {", f);
         int first = 1;
@@ -511,9 +514,11 @@ static int import_profile_json(const char *path) {
     return 1;
 }
 static void home_path(const char *file, char *out, int cap) {
-    if (file[0] == '/') { s_cpy(out, file, cap); return; }
+    if (file[0] == '/' || (file[0] && file[1] == ':')) { s_cpy(out, file, cap); return; }
 #ifdef _WIN32
     const char *h = plat_home_dir();
+#elif defined(EMBER_ANDROID)
+    const char *h = base_dir;
 #else
     const char *h = getenv("HOME");
 #endif

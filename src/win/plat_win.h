@@ -1,15 +1,21 @@
 /* Windows platform layer for Ember Client, included by base.c instead of the Linux libc/launcher declarations.
  * It deliberately does not include windows.h (its macros clash with Ember's names); everything Windows-specific
- * lives in plat_win.c and is reached through the small API below.
+ * lives in client_win.c and sys_win.c and is reached through the small API below.
  *
- * The rest of the client stays unchanged: plat_win.c implements the same game_window_* API the Linux launcher has,
- * and a small "GL on Direct3D 11" shim behind eglGetProcAddress, so the renderer runs as it does on Linux. */
+ * The rest of the client stays unchanged: client_win.c implements the same game_window_* API the Linux launcher has,
+ * and a small "GL on Direct3D" layer (gl_d3d.c) behind eglGetProcAddress, so the renderer runs as it does on Linux. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
 /* ---- libc differences */
+FILE *plat_fopen(const char *path, const char *mode);   /* UTF-8 paths, always binary */
+int plat_remove(const char *path);
+int plat_rename(const char *from, const char *to);      /* replaces an existing file */
+#define fopen plat_fopen
+#define remove plat_remove
+#define rename plat_rename
 int plat_mkdir(const char *path);
 #define mkdir(p, m) plat_mkdir(p)
 static inline struct tm *plat_localtime_r(const time_t *t, struct tm *out) { return localtime_s(out, t) == 0 ? out : 0; }
@@ -27,7 +33,6 @@ int plat_closedir(DIR *);
 #define closedir plat_closedir
 
 double plat_now(void);
-struct ember_timespec { long long tv_sec; long tv_nsec; };
 void plat_sleep_ns(long long ns);
 const char *plat_data_dir(void);             /* %APPDATA%\Ember (created) */
 const char *plat_home_dir(void);             /* %USERPROFILE% */
@@ -46,7 +51,7 @@ int plat_proc_cpu_ticks(long long *ticks100); /* user+kernel time of the game in
 int plat_proc_threads(void);
 void plat_os_version(char *out, int cap);
 
-/* ---- EGL / GL entry points (served by the Direct3D 11 shim) */
+/* ---- EGL / GL entry points (served by gl_d3d.c) */
 typedef void *EGLDisplay;
 typedef void *EGLSurface;
 void *plat_gl_proc(const char *name);

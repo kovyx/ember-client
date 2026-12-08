@@ -165,8 +165,12 @@ static void clip_pop(void) { flush(); if (nclip) nclip--; apply_clip(); }
 #pragma GCC diagnostic pop
 
 enum { W_MED, W_SEMI, W_BOLD, W_BLACK, NWEIGHT };
+#ifdef _WIN32
+#define EMBED(sym, file) __asm__(".section .rdata,\"dr\"\n.balign 16\n.global " #sym "\n" #sym ":\n.incbin \"" file "\"\n.text\n"); extern const unsigned char sym[];
+#else
 #define EMBED(sym, file) __asm__(".section .rodata\n.balign 16\n.global " #sym "\n" #sym ":\n.incbin \"" file "\"\n.global " #sym "_end\n" #sym "_end:\n.previous\n"); \
     extern const unsigned char sym[], sym##_end[];
+#endif
 EMBED(inter_med, "fonts/Inter-Medium.ttf")
 EMBED(inter_semi, "fonts/Inter-SemiBold.ttf")
 EMBED(inter_bold, "fonts/Inter-Bold.ttf")

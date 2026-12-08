@@ -1,5 +1,5 @@
 /* ================================================================ input (callbacks run on the window thread) */
-enum { EV_KEY = 1, EV_BTN, EV_MOVE_ABS, EV_MOVE_REL, EV_SCROLL, EV_TOGGLE_GUI, EV_ZOOMSCROLL, EV_CLICK, EV_OPEN_SETTINGS, EV_OPEN_EDITOR };
+enum { EV_KEY = 1, EV_BTN, EV_MOVE_ABS, EV_MOVE_REL, EV_SCROLL, EV_TOGGLE_GUI, EV_ZOOMSCROLL, EV_CLICK, EV_OPEN_SETTINGS, EV_OPEN_EDITOR, EV_TOUCH, EV_CHAR };
 typedef struct { int type, a, b; float x, y; double t; } Ev;
 #define QN 512
 static Ev q[QN];

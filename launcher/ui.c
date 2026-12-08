@@ -87,7 +87,7 @@ static int button(const char *id, float x, float y, float w, float h, const char
         rrect(x, y, w, h, r, T.acc);
         float gw = w; SHAPE();
         grad_h(x + r, y, gw - 2 * r, h, alpha(T.acc, 0), alpha(T.acc2, 0.55f));
-        rrect(x + w - r * 2, y, r * 2, h, r, alpha(T.acc2, 0.55f));
+        clip_push(x + w - r, y - 1, r + 1, h + 2); rrect(x + w - r * 2, y, r * 2, h, r, alpha(T.acc2, 0.55f)); clip_pop();   /* only the rounded end */
         rrect(x, y, w, h, r, alpha(0xFFFFFFFF, 0.10f * th));
         txt = 0xFFFFFFFF;
     } else if (style == B_DANGER) {
