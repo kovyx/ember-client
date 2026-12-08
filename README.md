@@ -2,8 +2,8 @@
 
 <h1 align="center">Ember Client</h1>
 
-<p align="center"><b>A HUD, visuals and performance client for Minecraft Bedrock on Linux, with 63 modules.</b><br>
-63 modules, a drag-and-drop HUD editor, a theme studio and profiles, for the
+<p align="center"><b>A HUD, visuals and performance client for Minecraft Bedrock on Windows and Linux, with 63 modules.</b><br>
+A drag-and-drop HUD editor, a theme studio and profiles. On Linux it runs in the
 <a href="https://mcpelauncher.readthedocs.io/">Minecraft Bedrock Launcher</a> (mcpelauncher).</p>
 
 <p align="center">
@@ -60,9 +60,9 @@ Build it yourself: `sh launcher/build.sh` (only needs gcc; X11 and EGL are loade
 
 **[Download EmberSetup.exe](https://github.com/kovyx/ember-client/releases/download/windows-beta-1/EmberSetup.exe)** for Windows 10 or 11 (64-bit) and Minecraft for Windows 1.21.120 or newer. It contains the client and Ember Launcher.
 
-**This is an early test version.** It has only been tested under Wine with a stand-in for the game, not with the real Minecraft, so it may not load or may crash. Try it in a single-player world first and [report problems](https://github.com/kovyx/ember-client/issues).
+**This is a beta.** It works in the real Minecraft for Windows, but it has only been tried on one PC so far. Please [report problems](https://github.com/kovyx/ember-client/issues).
 
-1. Install Minecraft from the Microsoft Store and start it once. You need to own it.
+1. Install Minecraft from the Microsoft Store and start it once. The free trial works too.
 2. Run `EmberSetup.exe`. It isn't signed, so Windows or an antivirus may warn about it.
 3. Press **Play** in Ember Launcher, then **Right Shift** in game.
 
